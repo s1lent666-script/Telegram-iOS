@@ -8,7 +8,7 @@ public actor S1lentGramPluginStore {
         public let fileName: String
     }
 
-    public enum StoreError: Error { case duplicateIdentifier, pluginNotFound, applicationSupportUnavailable }
+    public enum StoreError: Error { case duplicateIdentifier, pluginNotFound, invalidIdentifier, applicationSupportUnavailable }
 
     private let directory: URL
     private let encoder = JSONEncoder()
@@ -52,7 +52,15 @@ public actor S1lentGramPluginStore {
         return record
     }
 
+    private func validateIdentifier(_ id: String) throws {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        guard !id.isEmpty, id.count <= 80, id.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            throw StoreError.invalidIdentifier
+        }
+    }
+
     public func setEnabled(_ enabled: Bool, id: String) throws {
+        try validateIdentifier(id)
         let records = try installedPlugins()
         guard let old = records.first(where: { $0.manifest.id == id }) else {
             throw StoreError.pluginNotFound
@@ -64,6 +72,7 @@ public actor S1lentGramPluginStore {
     }
 
     public func remove(id: String) throws {
+        try validateIdentifier(id)
         guard (try installedPlugins()).contains(where: { $0.manifest.id == id }) else {
             throw StoreError.pluginNotFound
         }
