@@ -60,7 +60,14 @@ public actor S1lentGramPluginStore {
         guard (try installedPlugins()).contains(where: { $0.manifest.id == id }) else {
             throw StoreError.pluginNotFound
         }
-        try? FileManager.default.removeItem(at: directory.appendingPathComponent(id + ".sgplugin"))
-        try? FileManager.default.removeItem(at: directory.appendingPathComponent(id + ".plugin"))
+        let manager = FileManager.default
+        let recordURL = directory.appendingPathComponent(id + ".sgplugin")
+        let sourceURL = directory.appendingPathComponent(id + ".plugin")
+        if manager.fileExists(atPath: sourceURL.path) {
+            try manager.removeItem(at: sourceURL)
+        }
+        if manager.fileExists(atPath: recordURL.path) {
+            try manager.removeItem(at: recordURL)
+        }
     }
 }
