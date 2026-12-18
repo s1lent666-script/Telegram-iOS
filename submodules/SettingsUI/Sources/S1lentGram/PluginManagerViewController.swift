@@ -131,6 +131,8 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 message = "Плагин с таким идентификатором уже установлен."
             case .pluginNotFound:
                 message = "Плагин больше не найден в хранилище."
+            case .invalidIdentifier:
+                message = "Идентификатор плагина повреждён или содержит недопустимые символы."
             case .applicationSupportUnavailable:
                 message = "iOS не предоставила доступ к локальному хранилищу приложения."
             }
