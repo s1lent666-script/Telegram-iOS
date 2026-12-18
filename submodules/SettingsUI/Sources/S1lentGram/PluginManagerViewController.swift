@@ -21,7 +21,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         fatalError("init(coder:) has not been implemented")
     }
 
-    public override func viewDidLoad() {
+    public override func viewWillAppear(_ animated: Bool) {\n        super.viewWillAppear(animated)\n        self.reloadPlugins()\n    }\n\n    public override func viewDidLoad() {
         super.viewDidLoad()
         self.view.backgroundColor = .systemBackground
 
@@ -29,6 +29,13 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         self.tableView.dataSource = self
         self.tableView.delegate = self
         self.tableView.register(UITableViewCell.self, forCellReuseIdentifier: "PluginCell")
+        let emptyLabel = UILabel()
+        emptyLabel.text = "Плагинов пока нет. Нажми «+», чтобы импортировать файл .plugin."
+        emptyLabel.textColor = .secondaryLabel
+        emptyLabel.textAlignment = .center
+        emptyLabel.numberOfLines = 0
+        emptyLabel.font = .preferredFont(forTextStyle: .body)
+        self.tableView.backgroundView = emptyLabel
         self.view.addSubview(self.tableView)
 
         NSLayoutConstraint.activate([
@@ -100,6 +107,37 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             }
         }
         tableView.deselectRow(at: indexPath, animated: true)
+    }
+
+    public func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
+        guard self.plugins.indices.contains(indexPath.row) else { return nil }
+        let plugin = self.plugins[indexPath.row]
+        let delete = UIContextualAction(style: .destructive, title: "Удалить") { [weak self] _, _, completion in
+            guard let self, let store = self.store else {
+                completion(false)
+                return
+            }
+            let alert = UIAlertController(
+                title: "Удалить плагин?",
+                message: "«\\(plugin.manifest.name)» будет удалён с устройства.",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in completion(false) })
+            alert.addAction(UIAlertAction(title: "Удалить", style: .destructive) { _ in
+                Task {
+                    do {
+                        try await store.remove(id: plugin.manifest.id)
+                        self.reloadPlugins()
+                        completion(true)
+                    } catch {
+                        self.showImportError(error)
+                        completion(false)
+                    }
+                }
+            })
+            self.present(alert, animated: true)
+        }
+        return UISwipeActionsConfiguration(actions: [delete])
     }
 
     public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
