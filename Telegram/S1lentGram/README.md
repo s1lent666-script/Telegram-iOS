@@ -26,5 +26,7 @@ S1lentGram SDK API.
 
 ## Integration status
 The plugin implementation is included by the existing SettingsUI Bazel source
-glob, and both Settings navigation paths point to the manager screen. The
-Bazel build and tests have not yet been run; compilation is not confirmed.
+glob, and both Settings navigation paths point to the manager screen. The test target currently contains six regression tests covering metadata parsing,
+identifier and size validation, and store install/toggle/remove behavior. The tests
+have been authored but not executed. The Bazel build has not yet run; compilation
+and IPA generation are not confirmed.
