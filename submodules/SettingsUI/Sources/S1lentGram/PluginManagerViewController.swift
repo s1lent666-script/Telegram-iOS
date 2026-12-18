@@ -67,6 +67,10 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
 
     public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first, let store = self.store else { return }
+        guard url.pathExtension.lowercased() == "plugin" else {
+            self.showImportError(S1lentGramPluginImporter.ImportError.unsupportedFileType)
+            return
+        }
         Task {
             let didStartAccessing = url.startAccessingSecurityScopedResource()
             defer {
@@ -105,9 +109,39 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
     }
 
     private func showImportError(_ error: Error) {
+        let message: String
+        if let importError = error as? S1lentGramPluginImporter.ImportError {
+            switch importError {
+            case .fileTooLarge:
+                message = "Файл слишком большой. Максимальный размер — 2 МБ."
+            case .unreadableText:
+                message = "Файл не является корректным текстом UTF-8."
+            case .missingIdentifier:
+                message = "В файле отсутствует обязательный идентификатор __id__."
+            case .invalidIdentifier:
+                message = "Идентификатор содержит недопустимые символы или слишком длинный."
+            case .missingName:
+                message = "В файле отсутствует обязательное название __name__."
+            case .unsupportedFileType:
+                message = "Выбери файл с расширением .plugin."
+            }
+        } else if let storeError = error as? S1lentGramPluginStore.StoreError {
+            switch storeError {
+            case .duplicateIdentifier:
+                message = "Плагин с таким идентификатором уже установлен."
+            case .pluginNotFound:
+                message = "Плагин больше не найден в хранилище."
+            case .applicationSupportUnavailable:
+                message = "iOS не предоставила доступ к локальному хранилищу приложения."
+            }
+        } else if error is ManagerError {
+            message = "Не удалось создать локальное хранилище плагинов."
+        } else {
+            message = error.localizedDescription
+        }
         let alert = UIAlertController(
-            title: "Не удалось открыть плагин",
-            message: String(describing: error),
+            title: "Не удалось выполнить действие",
+            message: message,
             preferredStyle: .alert
         )
         alert.addAction(UIAlertAction(title: "ОК", style: .default))
