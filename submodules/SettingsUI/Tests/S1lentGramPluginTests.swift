@@ -102,4 +102,22 @@ final class S1lentGramPluginTests: XCTestCase {
         }
     }
 
+
+    func testPluginContextGrantsOnlyExplicitCapabilities() {
+        let context = S1lentGramPluginContext(grantedCapabilities: [.customizeAppearance])
+        XCTAssertTrue(context.has(.customizeAppearance))
+        XCTAssertFalse(context.has(.readProfile))
+        XCTAssertNoThrow(try context.require(.customizeAppearance))
+        XCTAssertThrowsError(try context.require(.readProfile)) { error in
+            guard case S1lentGramPluginContext.PermissionError.notGranted(.readProfile) = error else {
+                return XCTFail("Expected missing read-profile permission")
+            }
+        }
+    }
+
+    func testPluginCapabilityIdentifiersAreStable() {
+        XCTAssertEqual(S1lentGramPluginCapability.customizeAppearance.rawValue, "appearance.customize")
+        XCTAssertEqual(S1lentGramPluginCapability.useDeviceMotion.rawValue, "device.motion")
+    }
+
 }
