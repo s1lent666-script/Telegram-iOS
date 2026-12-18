@@ -128,7 +128,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             }
             let alert = UIAlertController(
                 title: "Удалить плагин?",
-                message: "«\\(plugin.manifest.name)» будет удалён с устройства.",
+                message: "«\(plugin.manifest.name)» будет удалён с устройства.",
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in completion(false) })
