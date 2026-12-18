@@ -82,4 +82,24 @@ final class S1lentGramPluginTests: XCTestCase {
             // Expected.
         }
     }
+    func testStoreRejectsPathTraversalIdentifiers() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginStore(directory: directory)
+        do {
+            try await store.setEnabled(true, id: "../outside")
+            XCTFail("Expected invalid identifier rejection")
+        } catch S1lentGramPluginStore.StoreError.invalidIdentifier {
+            // Expected.
+        }
+        do {
+            try await store.remove(id: "../outside")
+            XCTFail("Expected invalid identifier rejection")
+        } catch S1lentGramPluginStore.StoreError.invalidIdentifier {
+            // Expected.
+        }
+    }
+
 }
