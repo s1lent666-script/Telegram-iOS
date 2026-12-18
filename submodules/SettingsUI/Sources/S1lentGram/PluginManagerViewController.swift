@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// Plugin source remains inert; this screen does not execute Python or DEX.
 @MainActor
 public final class S1lentGramPluginManagerViewController: ViewController, UITableViewDataSource, UITableViewDelegate, UIDocumentPickerDelegate {
+    private enum ManagerError: Error { case storeUnavailable }
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let store: S1lentGramPluginStore?
     private var plugins: [S1lentGramPluginStore.InstalledPlugin] = []
@@ -78,7 +79,10 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
     }
 
     private func reloadPlugins() {
-        guard let store = self.store else { return }
+        guard let store = self.store else {
+            self.showImportError(ManagerError.storeUnavailable)
+            return
+        }
         Task {
             do {
                 self.plugins = try await store.installedPlugins()
