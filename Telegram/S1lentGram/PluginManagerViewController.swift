@@ -1,9 +1,10 @@
 import UIKit
+import UniformTypeIdentifiers
 
 /// Native iOS screen for reviewing locally imported S1lentGram packages.
 /// Plugin source remains inert; this screen does not execute Python or DEX.
 @MainActor
-public final class S1lentGramPluginManagerViewController: UIViewController, UITableViewDataSource, UIDocumentPickerDelegate {
+public final class S1lentGramPluginManagerViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIDocumentPickerDelegate {
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let store: S1lentGramPluginStore?
     private var plugins: [S1lentGramPluginStore.InstalledPlugin] = []
@@ -27,6 +28,7 @@ public final class S1lentGramPluginManagerViewController: UIViewController, UITa
 
         self.tableView.translatesAutoresizingMaskIntoConstraints = false
         self.tableView.dataSource = self
+        self.tableView.delegate = self
         self.tableView.register(UITableViewCell.self, forCellReuseIdentifier: "PluginCell")
         self.view.addSubview(self.tableView)
 
@@ -85,6 +87,20 @@ public final class S1lentGramPluginManagerViewController: UIViewController, UITa
         )
         alert.addAction(UIAlertAction(title: "ОК", style: .default))
         self.present(alert, animated: true)
+    }
+
+    public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        guard self.plugins.indices.contains(indexPath.row), let store = self.store else { return }
+        let plugin = self.plugins[indexPath.row]
+        Task {
+            do {
+                try await store.setEnabled(!plugin.isEnabled, id: plugin.manifest.id)
+                self.reloadPlugins()
+            } catch {
+                self.showImportError(error)
+            }
+        }
+        tableView.deselectRow(at: indexPath, animated: true)
     }
 
     public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
