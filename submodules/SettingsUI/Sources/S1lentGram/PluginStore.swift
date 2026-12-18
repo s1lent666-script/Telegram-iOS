@@ -8,7 +8,7 @@ public actor S1lentGramPluginStore {
         public let fileName: String
     }
 
-    public enum StoreError: Error { case duplicateIdentifier, pluginNotFound }
+    public enum StoreError: Error { case duplicateIdentifier, pluginNotFound, applicationSupportUnavailable }
 
     private let directory: URL
     private let encoder = JSONEncoder()
@@ -18,7 +18,9 @@ public actor S1lentGramPluginStore {
         if let directory {
             self.directory = directory
         } else {
-            let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+                throw StoreError.applicationSupportUnavailable
+            }
             self.directory = base.appendingPathComponent("S1lentGram/Plugins", isDirectory: true)
         }
         try FileManager.default.createDirectory(at: self.directory, withIntermediateDirectories: true)
@@ -38,10 +40,15 @@ public actor S1lentGramPluginStore {
             throw StoreError.duplicateIdentifier
         }
         let record = InstalledPlugin(manifest: manifest, isEnabled: false, fileName: originalFileName)
-        try encoder.encode(record).write(
-            to: directory.appendingPathComponent(manifest.id + ".sgplugin"), options: .atomic
-        )
-        try data.write(to: directory.appendingPathComponent(manifest.id + ".plugin"), options: .atomic)
+        let sourceURL = directory.appendingPathComponent(manifest.id + ".plugin")
+        let recordURL = directory.appendingPathComponent(manifest.id + ".sgplugin")
+        try data.write(to: sourceURL, options: .atomic)
+        do {
+            try encoder.encode(record).write(to: recordURL, options: .atomic)
+        } catch {
+            try? FileManager.default.removeItem(at: sourceURL)
+            throw error
+        }
         return record
     }
 
