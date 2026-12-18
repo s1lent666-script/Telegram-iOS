@@ -61,6 +61,7 @@ enum SettingsDestination {
     case stars
     case ton
     case wallet
+    case plugins
 }
 
 /// Today's Settings destinations (`PeerInfoScreenSettingsActions.swift`'s `openSettings(section:)`, ported to the Settings
@@ -254,6 +255,8 @@ extension SettingsScreen {
             self.openFaq()
         case .tips:
             self.openTips()
+        case .plugins:
+            self.push(S1lentGramPluginManagerViewController())
         case .phoneNumber:
             guard !self.presentAccountFrozenInfoIfNeeded() else {
                 return
