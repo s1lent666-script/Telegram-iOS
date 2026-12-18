@@ -16,7 +16,7 @@ public enum S1lentGramPluginImporter {
     }
 
     public enum ImportError: Error {
-        case fileTooLarge, unreadableText, missingIdentifier, invalidIdentifier, missingName
+        case fileTooLarge, unreadableText, missingIdentifier, invalidIdentifier, missingName, unsupportedFileType
     }
 
     public static func parse(data: Data) throws -> Manifest {
