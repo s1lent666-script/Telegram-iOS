@@ -9,11 +9,12 @@ back into the app target.
 - Reads Exteragram-style Python `.plugin` files as UTF-8 text.
 - Extracts conventional metadata fields: `__id__`, `__name__`, `__version__`,
   `__author__`, `__description__`, `__app_version__`, and `__sdk_version__`.
-- Rejects oversized files, invalid identifiers, binary/NUL-containing data,
-  and duplicate IDs.
+- Accepts only `.plugin` files in the manager; rejects oversized files, invalid
+  identifiers, missing required metadata, binary/NUL-containing data, and duplicate IDs.
 - Stores the original source as inert data and persists install/enable state.
 - Provides a native plugin manager screen with document-picker import, an
-  installed-plugin list, and an enable/disable toggle.
+  installed-plugin list, an enable/disable toggle, deletion confirmation, and
+  Russian-language validation/storage errors.
 - Adds the “Управление плагинами” entry to both the classic Settings tab and
   the newer Settings v2 tab.
 
