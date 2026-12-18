@@ -28,6 +28,24 @@ final class S1lentGramPluginTests: XCTestCase {
         XCTAssertThrowsError(try S1lentGramPluginImporter.parse(data: Data(source.utf8)))
     }
 
+    func testImporterRejectsInvalidIdentifier() {
+        let source = "__id__ = \"bad/id\"\n__name__ = \"Invalid\""
+        XCTAssertThrowsError(try S1lentGramPluginImporter.parse(data: Data(source.utf8))) { error in
+            guard case S1lentGramPluginImporter.ImportError.invalidIdentifier = error else {
+                return XCTFail("Expected invalid identifier error")
+            }
+        }
+    }
+
+    func testImporterRejectsOversizedFile() {
+        let data = Data(repeating: 65, count: S1lentGramPluginImporter.maximumFileSize + 1)
+        XCTAssertThrowsError(try S1lentGramPluginImporter.parse(data: data)) { error in
+            guard case S1lentGramPluginImporter.ImportError.fileTooLarge = error else {
+                return XCTFail("Expected file too large error")
+            }
+        }
+    }
+
     func testStoreInstallToggleAndRemove() async throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
