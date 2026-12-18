@@ -383,7 +383,6 @@ swift_library(
     module_name = "Lib",
     srcs = glob([
         "Telegram-iOS/Application.swift",
-        "S1lentGram/*.swift",
     ]),
     data = [
         ":Icons",
