@@ -21,7 +21,12 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         fatalError("init(coder:) has not been implemented")
     }
 
-    public override func viewWillAppear(_ animated: Bool) {\n        super.viewWillAppear(animated)\n        self.reloadPlugins()\n    }\n\n    public override func viewDidLoad() {
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        self.reloadPlugins()
+    }
+
+    public override func viewDidLoad() {
         super.viewDidLoad()
         self.view.backgroundColor = .systemBackground
 
@@ -50,7 +55,6 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             target: self,
             action: #selector(self.importPlugin)
         )
-        self.reloadPlugins()
     }
 
     @objc private func importPlugin() {
@@ -78,6 +82,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         Task {
             do {
                 self.plugins = try await store.installedPlugins()
+                (self.tableView.backgroundView as? UILabel)?.isHidden = !self.plugins.isEmpty
                 self.tableView.reloadData()
             } catch {
                 self.showImportError(error)
