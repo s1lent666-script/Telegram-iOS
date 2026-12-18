@@ -1,10 +1,11 @@
 import UIKit
+import Display
 import UniformTypeIdentifiers
 
 /// Native iOS screen for reviewing locally imported S1lentGram packages.
 /// Plugin source remains inert; this screen does not execute Python or DEX.
 @MainActor
-public final class S1lentGramPluginManagerViewController: UIViewController, UITableViewDataSource, UITableViewDelegate, UIDocumentPickerDelegate {
+public final class S1lentGramPluginManagerViewController: ViewController, UITableViewDataSource, UITableViewDelegate, UIDocumentPickerDelegate {
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let store: S1lentGramPluginStore?
     private var plugins: [S1lentGramPluginStore.InstalledPlugin] = []
