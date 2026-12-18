@@ -19,6 +19,9 @@ back into the app target.
   Russian-language validation/storage errors.
 - Adds the “Управление плагинами” entry to both the classic Settings tab and
   the newer Settings v2 tab.
+- Defines a native Swift plugin contract (`S1lentGramNativePlugin`), stable
+  capability identifiers, and a context that exposes only explicitly granted
+  permissions to an implementation.
 
 ## Security and compatibility boundary
 The importer does not execute Python, DEX, Java, or native code. Plugin
@@ -26,12 +29,17 @@ identifiers are validated again before enable/disable and removal operations,
 so malformed IDs cannot be used to form paths outside the plugin directory.
 Android plugins that depend on Android APIs or Exteragram hooks are not directly
 executable on iOS. Each feature needs a reviewed native Swift adapter using an
-explicit S1lentGram SDK API.
+explicit S1lentGram SDK API. The initial SDK contract is in
+`PluginSDK.swift`; it defines permission boundaries but does not yet provide
+runtime loading, chat-event delivery, or UI injection. Native implementations
+must be compiled into the signed app. Imported script files remain inert until
+a separately reviewed and sandboxed execution design exists.
 
 ## Integration status
 The plugin implementation is included by the existing SettingsUI Bazel source
 glob, and both Settings navigation paths point to the manager screen. The test
-target currently contains seven authored regression tests covering metadata
-parsing, identifier and size validation, path-traversal rejection, and store
-install/toggle/remove behavior. The tests have not been executed. The Bazel
+target currently contains nine authored regression tests covering metadata
+parsing, identifier and size validation, path-traversal rejection, store
+install/toggle/remove behavior, and explicit capability grants/denials. The
+tests have not been executed. The Bazel
 build has not yet run; compilation and IPA generation are not confirmed.
