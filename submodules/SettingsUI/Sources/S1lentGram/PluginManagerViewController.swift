@@ -17,10 +17,8 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         self.tabBarItem = nil
     }
 
-    required init?(coder: NSCoder) {
-        self.store = try? S1lentGramPluginStore()
-        super.init(coder: coder)
-        self.title = "Управление плагинами"
+    required public init(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 
     public override func viewDidLoad() {
