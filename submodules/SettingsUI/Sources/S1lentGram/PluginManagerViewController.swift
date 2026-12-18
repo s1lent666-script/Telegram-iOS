@@ -68,7 +68,17 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
     public func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first, let store = self.store else { return }
         Task {
+            let didStartAccessing = url.startAccessingSecurityScopedResource()
+            defer {
+                if didStartAccessing {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
             do {
+                let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                guard fileSize <= S1lentGramPluginImporter.maximumFileSize else {
+                    throw S1lentGramPluginImporter.ImportError.fileTooLarge
+                }
                 let data = try Data(contentsOf: url)
                 _ = try await store.install(data: data, originalFileName: url.lastPathComponent)
                 self.reloadPlugins()
