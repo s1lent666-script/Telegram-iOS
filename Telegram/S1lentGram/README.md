@@ -26,7 +26,12 @@ S1lentGram SDK API.
 
 ## Integration status
 The plugin implementation is included by the existing SettingsUI Bazel source
-glob, and both Settings navigation paths point to the manager screen. The test target currently contains six regression tests covering metadata parsing,
+glob, and both Settings navigation paths point to the manager screen. The test target currently contains seven regression tests covering metadata parsing,
 identifier and size validation, and store install/toggle/remove behavior. The tests
 have been authored but not executed. The Bazel build has not yet run; compilation
 and IPA generation are not confirmed.
+
+
+### Storage path hardening
+
+Stored plugin identifiers are revalidated before enable/disable and removal operations. This prevents malformed persisted records or caller-supplied identifiers from escaping the plugin storage directory. A regression test covers path-traversal identifiers. The seven tests are authored but have not yet been executed in CI.
