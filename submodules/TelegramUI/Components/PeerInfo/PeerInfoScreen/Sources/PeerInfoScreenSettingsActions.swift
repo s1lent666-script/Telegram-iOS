@@ -20,7 +20,6 @@ import WalletContext
 import UndoUI
 
 extension PeerInfoScreenNode {
-    @MainActor
     func openSettings(section: PeerInfoSettingsSection) {
         let push: (ViewController) -> Void = { [weak self] c in
             guard let strongSelf = self, let navigationController = strongSelf.controller?.navigationController as? NavigationController else {
@@ -207,7 +206,9 @@ extension PeerInfoScreenNode {
         case .tips:
             self.openTips()
         case .plugins:
-            push(S1lentGramPluginManagerViewController())
+            MainActor.assumeIsolated {
+                push(S1lentGramPluginManagerViewController())
+            }
         case .phoneNumber:
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return
