@@ -278,7 +278,7 @@ filegroup(
     name = "S1lentGramSecretRoomResources",
     srcs = glob([
         "Telegram-iOS/Resources/S1lentGram/SecretRoom/*",
-    ], exclude = ["Telegram-iOS/Resources/S1lentGram/SecretRoom/.*"]),
+    ], exclude = ["Telegram-iOS/Resources/S1lentGram/SecretRoom/.*"], allow_empty = True),
 )
 
 filegroup(
