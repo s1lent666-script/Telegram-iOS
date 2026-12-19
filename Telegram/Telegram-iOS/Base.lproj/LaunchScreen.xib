@@ -13,13 +13,22 @@
         <view contentMode="scaleToFill" id="O8c-13-3vw">
             <rect key="frame" x="0.0" y="0.0" width="1366" height="1024"/>
             <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
-            <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+            <subviews>
+                <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="S1lentGramLogo" translatesAutoresizingMaskIntoConstraints="NO" id="sg-logo-image">
+                    <rect key="frame" x="543" y="372" width="280" height="280"/>
+                </imageView>
+            </subviews>
+            <color key="backgroundColor" red="0.0" green="0.0" blue="0.0" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+            <constraints>
+                <constraint firstItem="sg-logo-image" firstAttribute="centerX" secondItem="O8c-13-3vw" secondAttribute="centerX" id="sg-logo-center-x"/>
+                <constraint firstItem="sg-logo-image" firstAttribute="centerY" secondItem="O8c-13-3vw" secondAttribute="centerY" id="sg-logo-center-y"/>
+                <constraint firstItem="sg-logo-image" firstAttribute="width" constant="280" id="sg-logo-width"/>
+                <constraint firstItem="sg-logo-image" firstAttribute="height" constant="280" id="sg-logo-height"/>
+            </constraints>
             <point key="canvasLocation" x="139" y="117"/>
         </view>
     </objects>
     <resources>
-        <systemColor name="systemBackgroundColor">
-            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
-        </systemColor>
+        <image name="S1lentGramLogo" width="1254" height="1254"/>
     </resources>
 </document>
