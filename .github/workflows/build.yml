@@ -6,9 +6,7 @@ concurrency:
   cancel-in-progress: true
 
 on:
-  push:
-    branches: [ master, s1lentgram/plugin-foundation ]
-
+  # Build only when explicitly requested; ordinary source commits must not start CI.
   workflow_dispatch:
 
 jobs:
