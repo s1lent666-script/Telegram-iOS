@@ -61,6 +61,9 @@ jobs:
             --source=build-system/fake-codesigning \
             --output=build/fresh-fake-codesigning
 
+          # Confirm the temporary signing identity is still visible to rules_apple.
+          security find-identity -v -p codesigning
+
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
             --cacheDir="$BAZEL_DISK_CACHE" \
