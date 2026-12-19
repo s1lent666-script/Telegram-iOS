@@ -13,7 +13,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
 
     public init() {
         self.store = try? S1lentGramPluginStore()
-        super.init(nibName: nil, bundle: nil)
+        super.init(navigationBarPresentationData: nil)
         self.title = "Управление плагинами"
         self.tabBarItem = nil
     }
