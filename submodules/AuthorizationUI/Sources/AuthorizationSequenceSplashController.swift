@@ -30,6 +30,7 @@ public final class AuthorizationSequenceSplashController: ViewController {
     private let activateLocalizationDisposable = MetaDisposable()
     
     private let startButton: SolidRoundedButtonNode
+    private var didShowS1lentGramWelcome = false
     
     init(accountManager: AccountManager<TelegramAccountManagerTypes>, account: UnauthorizedAccount, theme: PresentationTheme) {
         self.accountManager = accountManager
@@ -182,6 +183,90 @@ public final class AuthorizationSequenceSplashController: ViewController {
         super.viewDidAppear(animated)
         
         controller.viewDidAppear(animated)
+        self.showS1lentGramWelcomeIfNeeded()
+    }
+
+    private func showS1lentGramWelcomeIfNeeded() {
+        guard !self.didShowS1lentGramWelcome else {
+            return
+        }
+        self.didShowS1lentGramWelcome = true
+
+        let overlay = UIView()
+        overlay.backgroundColor = .black
+        overlay.alpha = 0.0
+        overlay.translatesAutoresizingMaskIntoConstraints = false
+        self.displayNode.view.addSubview(overlay)
+        NSLayoutConstraint.activate([
+            overlay.leadingAnchor.constraint(equalTo: self.displayNode.view.leadingAnchor),
+            overlay.trailingAnchor.constraint(equalTo: self.displayNode.view.trailingAnchor),
+            overlay.topAnchor.constraint(equalTo: self.displayNode.view.topAnchor),
+            overlay.bottomAnchor.constraint(equalTo: self.displayNode.view.bottomAnchor)
+        ])
+
+        let logoView = UIImageView(image: UIImage(named: "S1lentGramLogo"))
+        logoView.contentMode = .scaleAspectFit
+        logoView.translatesAutoresizingMaskIntoConstraints = false
+        logoView.layer.shadowColor = UIColor(red: 1.0, green: 0.0, blue: 0.10, alpha: 1.0).cgColor
+        logoView.layer.shadowRadius = 22.0
+        logoView.layer.shadowOpacity = 0.65
+        logoView.layer.shadowOffset = .zero
+        overlay.addSubview(logoView)
+
+        let titleLabel = UILabel()
+        titleLabel.text = "Добро пожаловать"
+        titleLabel.textAlignment = .center
+        titleLabel.textColor = .white
+        titleLabel.font = UIFont.systemFont(ofSize: 25.0, weight: .bold)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(titleLabel)
+
+        let brandLabel = UILabel()
+        brandLabel.text = "в S1lentGram"
+        brandLabel.textAlignment = .center
+        brandLabel.textColor = UIColor(red: 1.0, green: 0.08, blue: 0.18, alpha: 1.0)
+        brandLabel.font = UIFont.systemFont(ofSize: 25.0, weight: .bold)
+        brandLabel.translatesAutoresizingMaskIntoConstraints = false
+        overlay.addSubview(brandLabel)
+
+        NSLayoutConstraint.activate([
+            logoView.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
+            logoView.centerYAnchor.constraint(equalTo: overlay.centerYAnchor, constant: -58.0),
+            logoView.widthAnchor.constraint(equalToConstant: 148.0),
+            logoView.heightAnchor.constraint(equalToConstant: 148.0),
+            titleLabel.topAnchor.constraint(equalTo: logoView.bottomAnchor, constant: 25.0),
+            titleLabel.leadingAnchor.constraint(equalTo: overlay.leadingAnchor, constant: 20.0),
+            titleLabel.trailingAnchor.constraint(equalTo: overlay.trailingAnchor, constant: -20.0),
+            brandLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 3.0),
+            brandLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            brandLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor)
+        ])
+
+        logoView.transform = CGAffineTransform(scaleX: 0.72, y: 0.72)
+        titleLabel.alpha = 0.0
+        brandLabel.alpha = 0.0
+        titleLabel.transform = CGAffineTransform(translationX: 0.0, y: 12.0)
+        brandLabel.transform = CGAffineTransform(translationX: 0.0, y: 12.0)
+
+        UIView.animate(withDuration: 0.72, delay: 0.0, usingSpringWithDamping: 0.76, initialSpringVelocity: 0.2, options: [.curveEaseOut], animations: {
+            overlay.alpha = 1.0
+            logoView.transform = .identity
+        })
+
+        UIView.animate(withDuration: 0.48, delay: 0.38, options: [.curveEaseOut], animations: {
+            titleLabel.alpha = 1.0
+            titleLabel.transform = .identity
+        })
+        UIView.animate(withDuration: 0.48, delay: 0.58, options: [.curveEaseOut], animations: {
+            brandLabel.alpha = 1.0
+            brandLabel.transform = .identity
+        })
+
+        UIView.animate(withDuration: 0.45, delay: 2.45, options: [.curveEaseInOut], animations: {
+            overlay.alpha = 0.0
+        }, completion: { _ in
+            overlay.removeFromSuperview()
+        })
     }
     
     public override func viewWillDisappear(_ animated: Bool) {
