@@ -16,7 +16,6 @@ import tempfile
 
 from BuildEnvironment import run_executable_with_output
 from GenerateProfiles import (
-    cleanup_temp_keychain,
     get_certificate_base64_from_p12,
     get_signing_identity_from_p12,
     setup_temp_keychain,
@@ -91,21 +90,22 @@ def main():
         raise SystemExit("Could not read the SelfSigned.p12 signing identity")
 
     keychain_name = setup_temp_keychain(p12_path, "")
-    try:
-        for name in sorted(profile_names):
-            renew_profile(
-                os.path.join(source_profiles, name),
-                os.path.join(output_profiles, name),
-                certificate_data,
-                signing_identity,
-                keychain_name,
-                expiration,
-            )
-            print("Renewed runner-local profile: " + name)
-    finally:
-        cleanup_temp_keychain(keychain_name)
+    # Keep this keychain available for the subsequent Bazel build. The renewed
+    # profiles list the SelfSigned certificate as their DeveloperCertificates;
+    # deleting the keychain here removes the matching private-key identity before
+    # rules_apple processes and signs extension bundles (for example IntentsExtension).
+    for name in sorted(profile_names):
+        renew_profile(
+            os.path.join(source_profiles, name),
+            os.path.join(output_profiles, name),
+            certificate_data,
+            signing_identity,
+            keychain_name,
+            expiration,
+        )
+        print("Renewed runner-local profile: " + name)
 
-    print("Created {} temporary profiles; source repository files were not changed.".format(len(profile_names)))
+    print("Created {} temporary profiles; retained signing keychain for the build.".format(len(profile_names)))
 
 
 if __name__ == "__main__":
