@@ -1,6 +1,9 @@
 name: CI
 
-# S1lentGram build trigger after plugin manager initializer fix
+# Keep only the newest build for this branch; a new push cancels a stale run.
+concurrency:
+  group: s1lentgram-ios-${{ github.ref }}
+  cancel-in-progress: true
 
 on:
   push:
@@ -40,6 +43,8 @@ jobs:
 
           # use canonical bazel root
           BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
+          BAZEL_DISK_CACHE="/private/var/tmp/s1lentgram-bazel-disk-cache"
+          mkdir -p "$BAZEL_DISK_CACHE"
 
           cd $SOURCE_DIR
 
@@ -60,6 +65,7 @@ jobs:
 
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
             build \
             --configurationPath="build-system/appstore-configuration.json" \
             --codesigningInformationPath=build/fresh-fake-codesigning \
