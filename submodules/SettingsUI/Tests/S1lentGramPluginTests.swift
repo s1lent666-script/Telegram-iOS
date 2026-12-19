@@ -146,4 +146,35 @@ final class S1lentGramPluginTests: XCTestCase {
         XCTAssertEqual(decoded, appearance)
     }
 
+    func testSecretRoomEyeFrameUsesArtworkRelativePosition() {
+        let frame = S1lentGramSecretRoomLayout.eyeFrame(
+            in: CGSize(width: 393, height: 852),
+            artworkSize: CGSize(width: 851, height: 1847)
+        )
+        XCTAssertEqual(frame.midX, 196.5, accuracy: 0.1)
+        XCTAssertEqual(frame.width, 212.22, accuracy: 0.1)
+        XCTAssertEqual(frame.height, 169.78, accuracy: 0.1)
+        XCTAssertEqual(frame.midY, 698.64, accuracy: 1.0)
+    }
+
+    func testSecretRoomEyeFrameCentersAspectFitArtworkOnWideContainer() {
+        let frame = S1lentGramSecretRoomLayout.eyeFrame(
+            in: CGSize(width: 852, height: 393),
+            artworkSize: CGSize(width: 851, height: 1847)
+        )
+        XCTAssertEqual(frame.midX, 426, accuracy: 0.1)
+        XCTAssertLessThan(frame.minY, 393)
+        XCTAssertGreaterThan(frame.maxY, 0)
+    }
+
+    func testSecretRoomEyeFrameRejectsInvalidSizes() {
+        XCTAssertEqual(
+            S1lentGramSecretRoomLayout.eyeFrame(
+                in: .zero,
+                artworkSize: CGSize(width: 851, height: 1847)
+            ),
+            .zero
+        )
+    }
+
 }
