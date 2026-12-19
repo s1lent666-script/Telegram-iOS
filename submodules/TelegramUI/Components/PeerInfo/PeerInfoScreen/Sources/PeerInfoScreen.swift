@@ -671,7 +671,9 @@ final class PeerInfoScreenNode: ViewControllerTracingNode, PeerInfoScreenNodePro
                 self?.openEncryptionKey()
             },
             openSettings: { [weak self] section in
-                self?.openSettings(section: section)
+                Task { @MainActor [weak self] in
+                    self?.openSettings(section: section)
+                }
             },
             openPaymentMethod: { [weak self] in
                 self?.openPaymentMethod()
