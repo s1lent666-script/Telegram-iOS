@@ -20,6 +20,7 @@ import WalletContext
 import UndoUI
 
 extension PeerInfoScreenNode {
+    @MainActor
     func openSettings(section: PeerInfoSettingsSection) {
         let push: (ViewController) -> Void = { [weak self] c in
             guard let strongSelf = self, let navigationController = strongSelf.controller?.navigationController as? NavigationController else {
