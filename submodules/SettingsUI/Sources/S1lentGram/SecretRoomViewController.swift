@@ -58,17 +58,9 @@ public final class S1lentGramSecretRoomViewController: ViewController {
 
     public override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        let bounds = self.view.bounds
-        guard bounds.width > 0, bounds.height > 0 else { return }
-        let scale = min(bounds.width / self.consoleArtworkSize.width, bounds.height / self.consoleArtworkSize.height)
-        let artworkSize = CGSize(width: self.consoleArtworkSize.width * scale, height: self.consoleArtworkSize.height * scale)
-        let artworkOrigin = CGPoint(x: (bounds.width - artworkSize.width) * 0.5, y: (bounds.height - artworkSize.height) * 0.5)
-        let eyeSize = CGSize(width: artworkSize.width * 0.54, height: artworkSize.width * 0.432)
-        self.eyeImageView.frame = CGRect(
-            x: artworkOrigin.x + (artworkSize.width - eyeSize.width) * 0.5,
-            y: artworkOrigin.y + artworkSize.height * 0.82 - eyeSize.height * 0.5,
-            width: eyeSize.width,
-            height: eyeSize.height
+        self.eyeImageView.frame = S1lentGramSecretRoomLayout.eyeFrame(
+            in: self.view.bounds.size,
+            artworkSize: self.consoleArtworkSize
         )
     }
 
