@@ -1,5 +1,7 @@
 name: CI
 
+# S1lentGram build trigger after plugin manager initializer fix
+
 on:
   push:
     branches: [ master, s1lentgram/plugin-foundation ]
