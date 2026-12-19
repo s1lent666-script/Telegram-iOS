@@ -49,9 +49,9 @@ public final class S1lentGramSecretRoomViewController: ViewController {
             self.consoleImageView.topAnchor.constraint(equalTo: self.view.topAnchor),
             self.consoleImageView.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
 
-            // Coordinates match the lower-eye area in the supplied 851x1847 image.
-            self.eyeImageView.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
-            self.eyeImageView.centerYAnchor.constraint(equalTo: self.view.heightAnchor, multiplier: 0.79),
+            // Align the animated 400x320 eye with the lower-eye artwork in the 851x1847 console image.
+            self.eyeImageView.centerXAnchor.constraint(equalTo: self.view.centerXAnchor, constant: self.view.bounds.width * 0.007),
+            self.eyeImageView.centerYAnchor.constraint(equalTo: self.view.heightAnchor, multiplier: 0.82),
             self.eyeImageView.widthAnchor.constraint(equalTo: self.view.widthAnchor, multiplier: 0.54),
             self.eyeImageView.heightAnchor.constraint(equalTo: self.eyeImageView.widthAnchor, multiplier: 0.8)
         ])
