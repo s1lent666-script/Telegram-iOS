@@ -207,6 +207,9 @@ extension PeerInfoScreenNode {
             self.openTips()
         case .plugins:
             MainActor.assumeIsolated {
+                let feedback = UIImpactFeedbackGenerator(style: .medium)
+                feedback.prepare()
+                feedback.impactOccurred()
                 push(S1lentGramPluginManagerViewController())
             }
         case .phoneNumber:
