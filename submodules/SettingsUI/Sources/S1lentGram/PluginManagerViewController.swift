@@ -56,6 +56,18 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             target: self,
             action: #selector(self.importPlugin)
         )
+        self.navigationItem.leftBarButtonItem = UIBarButtonItem(
+            title: "Скрытая комната",
+            style: .plain,
+            target: self,
+            action: #selector(self.openSecretRoom)
+        )
+    }
+
+    @objc private func openSecretRoom() {
+        let controller = S1lentGramSecretRoomViewController()
+        controller.modalPresentationStyle = .fullScreen
+        self.present(controller, animated: true)
     }
 
     @objc private func importPlugin() {
