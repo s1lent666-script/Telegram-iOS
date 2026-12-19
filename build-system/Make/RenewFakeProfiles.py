@@ -84,7 +84,7 @@ def main():
     if not profile_names:
         raise SystemExit("No fake provisioning profiles found in " + source_profiles)
 
-    expiration = datetime.datetime.utcnow() + datetime.timedelta(days=3650)
+    expiration = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=3650)).replace(microsecond=0).replace(tzinfo=None)
     certificate_data = get_certificate_base64_from_p12(p12_path, "")
     signing_identity = get_signing_identity_from_p12(p12_path, "")
     if not signing_identity:
