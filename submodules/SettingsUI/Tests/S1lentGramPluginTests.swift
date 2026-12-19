@@ -120,4 +120,30 @@ final class S1lentGramPluginTests: XCTestCase {
         XCTAssertEqual(S1lentGramPluginCapability.useDeviceMotion.rawValue, "device.motion")
     }
 
+    func testAppearanceRGBValuesAreClampedToValidRange() {
+        let color = S1lentGramRGBColor(red: -0.5, green: 0.4, blue: 1.5)
+        XCTAssertEqual(color.red, 0.0)
+        XCTAssertEqual(color.green, 0.4, accuracy: 0.0001)
+        XCTAssertEqual(color.blue, 1.0)
+    }
+
+    func testAppearancePresetsProvideDistinctAccentColors() {
+        let red = S1lentGramAppearance.color(for: .red)
+        let blue = S1lentGramAppearance.color(for: .blue)
+        let purple = S1lentGramAppearance.color(for: .purple)
+        XCTAssertNotEqual(red, blue)
+        XCTAssertNotEqual(blue, purple)
+        XCTAssertEqual(S1lentGramAppearance.defaultValue.preset, .red)
+    }
+
+    func testAppearanceCanBeEncodedAndDecoded() throws {
+        let appearance = S1lentGramAppearance(
+            preset: .custom,
+            accent: S1lentGramRGBColor(red: 0.12, green: 0.34, blue: 0.56)
+        )
+        let data = try JSONEncoder().encode(appearance)
+        let decoded = try JSONDecoder().decode(S1lentGramAppearance.self, from: data)
+        XCTAssertEqual(decoded, appearance)
+    }
+
 }
