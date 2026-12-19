@@ -8,6 +8,7 @@ import Display
 public final class S1lentGramSecretRoomViewController: ViewController {
     private let consoleImageView = UIImageView()
     private let eyeImageView = UIImageView()
+    private let consoleArtworkSize = CGSize(width: 851.0, height: 1847.0)
 
     public init() {
         super.init(navigationBarPresentationData: nil)
@@ -24,6 +25,9 @@ public final class S1lentGramSecretRoomViewController: ViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         self.view.backgroundColor = .black
+        let dismissGesture = UISwipeGestureRecognizer(target: self, action: #selector(self.dismissSecretRoom))
+        dismissGesture.direction = .down
+        self.view.addGestureRecognizer(dismissGesture)
 
         self.consoleImageView.translatesAutoresizingMaskIntoConstraints = false
         self.consoleImageView.contentMode = .scaleAspectFit
@@ -36,7 +40,7 @@ public final class S1lentGramSecretRoomViewController: ViewController {
 
         self.eyeImageView.translatesAutoresizingMaskIntoConstraints = false
         self.eyeImageView.contentMode = .scaleAspectFit
-        self.eyeImageView.backgroundColor = .black
+        self.eyeImageView.backgroundColor = .clear
         self.eyeImageView.clipsToBounds = true
         if let url = Bundle.main.url(forResource: "S1lentGramSecretEye", withExtension: "gif") {
             self.eyeImageView.image = Self.animatedImage(contentsOf: url)
@@ -49,12 +53,27 @@ public final class S1lentGramSecretRoomViewController: ViewController {
             self.consoleImageView.topAnchor.constraint(equalTo: self.view.topAnchor),
             self.consoleImageView.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
 
-            // Align the animated 400x320 eye with the lower-eye artwork in the 851x1847 console image.
-            self.eyeImageView.centerXAnchor.constraint(equalTo: self.view.centerXAnchor),
-            self.eyeImageView.centerYAnchor.constraint(equalTo: self.view.heightAnchor, multiplier: 0.82),
-            self.eyeImageView.widthAnchor.constraint(equalTo: self.view.widthAnchor, multiplier: 0.54),
-            self.eyeImageView.heightAnchor.constraint(equalTo: self.eyeImageView.widthAnchor, multiplier: 0.8)
         ])
+    }
+
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let bounds = self.view.bounds
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        let scale = min(bounds.width / self.consoleArtworkSize.width, bounds.height / self.consoleArtworkSize.height)
+        let artworkSize = CGSize(width: self.consoleArtworkSize.width * scale, height: self.consoleArtworkSize.height * scale)
+        let artworkOrigin = CGPoint(x: (bounds.width - artworkSize.width) * 0.5, y: (bounds.height - artworkSize.height) * 0.5)
+        let eyeSize = CGSize(width: artworkSize.width * 0.54, height: artworkSize.width * 0.432)
+        self.eyeImageView.frame = CGRect(
+            x: artworkOrigin.x + (artworkSize.width - eyeSize.width) * 0.5,
+            y: artworkOrigin.y + artworkSize.height * 0.82 - eyeSize.height * 0.5,
+            width: eyeSize.width,
+            height: eyeSize.height
+        )
+    }
+
+    @objc private func dismissSecretRoom() {
+        self.dismiss(animated: true)
     }
 
     private static func animatedImage(contentsOf url: URL) -> UIImage? {
