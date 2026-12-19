@@ -273,6 +273,14 @@ filegroup(
     ], exclude = ["Telegram-iOS/Resources/**/.*"]),
 )
 
+# S1lentGram secret-room artwork: original console PNG and animated eye GIF.
+filegroup(
+    name = "S1lentGramSecretRoomResources",
+    srcs = glob([
+        "Telegram-iOS/Resources/S1lentGram/SecretRoom/*",
+    ], exclude = ["Telegram-iOS/Resources/S1lentGram/SecretRoom/.*"]),
+)
+
 filegroup(
     name = "AppStringResources",
     srcs = [
@@ -2055,6 +2063,7 @@ ios_application(
     ],
     resources = [
         ":LaunchScreen",
+        ":S1lentGramSecretRoomResources",
         #":DefaultAppIcon",
     ] + ([":WidgetRuntimeExtension_ExtensionPoint"] if telegram_has_widget_runtime_extension else []),
     frameworks = [
