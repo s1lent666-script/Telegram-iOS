@@ -233,9 +233,12 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 .map { self.permissionDescription($0) }
                 .sorted()
                 .joined(separator: "\n")
+            let pythonWarning = requested.contains(.executePython)
+                ? "\\n\\nВнимание: Python-код выполняется внутри приложения и не изолирован в отдельной песочнице. Разрешай запуск только доверенным плагинам."
+                : ""
             let alert = UIAlertController(
                 title: "Разрешения плагина",
-                message: "«\(plugin.manifest.name)» запрашивает доступ:\n\n\(permissionNames)\n\nРазрешить эти возможности и включить плагин?",
+                message: "«\\(plugin.manifest.name)» запрашивает доступ:\\n\\n\\(permissionNames)\\(pythonWarning)\\n\\nРазрешить эти возможности и включить плагин?",
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
@@ -257,6 +260,8 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                                     permissionStore: permissionStore
                                 )
                             } catch {
+                                try? await store.setEnabled(false, id: plugin.manifest.id)
+                                self.reloadPlugins()
                                 self.showImportError(error)
                             }
                         }
