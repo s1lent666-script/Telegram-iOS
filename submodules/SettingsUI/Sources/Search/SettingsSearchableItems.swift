@@ -4394,6 +4394,17 @@ func settingsSearchableItems(
             }
         ))
         
+        allItems.append(SettingsSearchableItem(
+            id: "s1lentgram/plugins",
+            title: "Управление плагинами",
+            alternate: ["плагины", "plugins", "S1lentGram"],
+            icon: .stickers,
+            breadcrumbs: ["S1lentGram"],
+            present: { _, _, present in
+                present(.push, S1lentGramPluginManagerViewController())
+            }
+        ))
+        
         let profileItems = profileSearchableItems(context: context, canAddAccount: canAddAccount)
         allItems.append(contentsOf: profileItems)
         
