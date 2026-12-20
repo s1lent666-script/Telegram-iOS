@@ -174,6 +174,7 @@ def _safe_extract_wheel(data: bytes, destination: Path):
     if len(data) > _MAX_WHEEL:
         raise DependencyError("Wheel exceeds the download size limit")
     destination.mkdir(parents=True, exist_ok=True)
+    written = []
     with tempfile.TemporaryDirectory(prefix="s1lentgram-wheel-") as directory:
         archive_path = Path(directory) / "package.whl"
         archive_path.write_bytes(data)
@@ -211,6 +212,8 @@ def _safe_extract_wheel(data: bytes, destination: Path):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with archive.open(member) as source, target.open("wb") as output:
                     shutil.copyfileobj(source, output)
+                written.append("/".join(parts))
+    return sorted(set(written))
 
 
 def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: set[str], installed_for_plugin: set[str]):
@@ -229,7 +232,7 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
                 return
             raise DependencyError(
                 "Version conflict for " + name + ": installed " + active_version +
-                " does not satisfy " + ",".join(op + ver for op, ver in specifiers) or "any"
+                " does not satisfy " + (",".join(op + ver for op, ver in specifiers) or "any")
             )
 
         metadata = _pypi_json(name)
@@ -263,7 +266,7 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
         staging = root / (".staging-" + name)
         if staging.exists():
             shutil.rmtree(staging)
-        _safe_extract_wheel(wheel_data, staging)
+        installed_files = _safe_extract_wheel(wheel_data, staging)
         packages_dir = root / "site-packages"
         packages_dir.mkdir(parents=True, exist_ok=True)
         for child in staging.iterdir():
@@ -278,6 +281,7 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
             "version": version,
             "requires": unconditional,
             "wheel": wheel["filename"],
+            "files": installed_files,
         }
         installed_for_plugin.add(name)
         _save_state(root, state)
@@ -332,17 +336,29 @@ def release_plugin_requirements(plugin_id: str):
         state.setdefault("plugins", {}).pop(plugin_id, None)
         referenced = {name for values in state.get("plugins", {}).values() for name in values}
         packages_dir = root / "site-packages"
+        retained_files = {
+            file_name
+            for package_name, package_record in state.get("packages", {}).items()
+            if package_name in referenced
+            for file_name in package_record.get("files", [])
+        }
         for name, record in list(state.get("packages", {}).items()):
             if name in referenced:
                 continue
-            # Remove only the exact top-level package and its matching dist-info.
-            if packages_dir.exists():
-                for path in packages_dir.glob("*"):
-                    lower = path.name.lower().replace("_", "-").replace(".", "-")
-                    if lower == name or lower.startswith(name + "-") and lower.endswith(".dist-info"):
-                        if path.is_dir(): shutil.rmtree(path, ignore_errors=True)
-                        else:
-                            try: path.unlink()
-                            except OSError: pass
+            for file_name in record.get("files", []):
+                if file_name in retained_files:
+                    continue
+                target = packages_dir.joinpath(*PurePosixPath(file_name).parts)
+                try:
+                    if target.is_file() or target.is_symlink():
+                        target.unlink()
+                except OSError:
+                    pass
             state["packages"].pop(name, None)
+        if packages_dir.exists():
+            for directory in sorted((p for p in packages_dir.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+                try:
+                    directory.rmdir()
+                except OSError:
+                    pass
         _save_state(root, state)
