@@ -128,31 +128,39 @@ jobs:
                               raise SystemExit("Unsafe link in CPython archive: " + member.name)
                   archive.extractall(temporary_path)
 
-              candidates = [
-                  path for path in temporary_path.rglob("Python.xcframework")
-                  if path.is_dir()
-              ]
-              if len(candidates) != 1:
-                  raise SystemExit(
-                      "Expected one Python.xcframework in the verified archive; found "
-                      + str(len(candidates))
-                  )
+              xcframework = temporary_path / "Python.xcframework"
+              if not xcframework.is_dir():
+                  raise SystemExit("The CPython archive is missing its root Python.xcframework directory")
 
-              device_slice = candidates[0] / "ios-arm64"
+              device_slice = xcframework / "ios-arm64"
               framework = device_slice / "Python.framework"
+              standard_library = xcframework / "lib" / "python3.11"
+              extension_modules = device_slice / "lib-arm64" / "python3.11" / "lib-dynload"
               if not framework.is_dir():
                   raise SystemExit("The CPython archive has no iOS device Python.framework")
-              for directory in ("bin", "include", "lib"):
-                  if not (device_slice / directory).is_dir():
-                      raise SystemExit("The CPython iOS slice is missing " + directory + "/")
-              standard_library = device_slice / "lib" / "python3.11"
               if not standard_library.is_dir():
-                  raise SystemExit("The CPython archive is missing the Python 3.11 standard library")
+                  raise SystemExit("The CPython archive is missing Python.xcframework/lib/python3.11")
+              if not extension_modules.is_dir():
+                  raise SystemExit("The CPython archive is missing device lib-dynload modules")
+
+              # BeeWare ships Python.framework with C headers but no Swift module map.
+              # Provide the framework module declaration required by import Python.
+              for framework_path in xcframework.glob("*/Python.framework"):
+                  modules = framework_path / "Modules"
+                  modules.mkdir(exist_ok=True)
+                  (modules / "module.modulemap").write_text(
+                      'framework module Python {\\n'
+                      '  umbrella header "Python.h"\\n'
+                      '  export *\\n'
+                      '  module * { export * }\\n'
+                      '}\\n',
+                      encoding="utf-8",
+                  )
 
               destination = repository / "Python.xcframework"
               if destination.exists():
                   shutil.rmtree(destination)
-              shutil.copytree(candidates[0], destination, symlinks=True)
+              shutil.copytree(xcframework, destination, symlinks=True)
 
           archive_path.unlink()
           print("Verified BeeWare CPython 3.11-b13:", asset["name"])
