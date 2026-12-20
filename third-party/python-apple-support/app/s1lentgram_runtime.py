@@ -85,21 +85,32 @@ def _instances_for_hook(hook_kind, hook_name=None):
     return [(plugin_id, instance) for _, plugin_id, instance in entries]
 
 
+def _dispatch_result(instance, callback, *args):
+    try:
+        result = callback(*args)
+        if isinstance(result, HookResult):
+            return result
+        return HookResult()
+    except Exception:
+        instance.logger.exception("Plugin hook failed")
+        return HookResult()
+
+
 def dispatch_send_message(account, params):
     """Run registered outgoing-message hooks in priority order."""
     modified = False
     for _, instance in _instances_for_hook("send_message"):
-        result = instance.on_send_message_hook(account, params)
-        if not isinstance(result, HookResult):
-            continue
+        result = _dispatch_result(instance, instance.on_send_message_hook, account, params)
         if result.params is not None:
             params = result.params
         if result.strategy is HookStrategy.CANCEL:
             return HookResult(strategy=HookStrategy.CANCEL, params=params)
-        if result.strategy is HookStrategy.MODIFY:
+        if result.strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL):
             modified = True
+        if result.strategy is HookStrategy.MODIFY_FINAL:
+            break
     return HookResult(
-        strategy=HookStrategy.MODIFY if modified else HookStrategy.CONTINUE,
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.DEFAULT,
         params=params if modified else None,
     )
 
@@ -108,39 +119,80 @@ def dispatch_pre_request(request_name, account, request):
     """Run matching registered request hooks before a network request."""
     modified = False
     for _, instance in _instances_for_hook("request", request_name):
-        result = instance.pre_request_hook(request_name, account, request)
-        if not isinstance(result, HookResult):
-            continue
-        if result.params is not None:
-            request = result.params
-        if result.strategy is HookStrategy.CANCEL:
-            return HookResult(strategy=HookStrategy.CANCEL, params=request)
-        if result.strategy is HookStrategy.MODIFY:
+        result = _dispatch_result(instance, instance.pre_request_hook, request_name, account, request)
+        if result.request is not None:
+            request = result.request
             modified = True
+        if result.strategy is HookStrategy.CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL, request=request)
+        if result.strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL):
+            modified = True
+        if result.strategy is HookStrategy.MODIFY_FINAL:
+            break
     return HookResult(
-        strategy=HookStrategy.MODIFY if modified else HookStrategy.CONTINUE,
-        params=request if modified else None,
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.DEFAULT,
+        request=request if modified else None,
     )
 
 
-def dispatch_post_request(request_name, account, request, response):
-    """Run matching registered request hooks after a network response."""
+def dispatch_post_request(request_name, account, response, error=None):
+    """Run matching request hooks after a network response."""
     modified = False
     for _, instance in _instances_for_hook("request", request_name):
-        result = instance.post_request_hook(request_name, account, request, response)
-        if not isinstance(result, HookResult):
-            continue
-        if result.params is not None:
-            response = result.params
-        if result.strategy is HookStrategy.CANCEL:
-            return HookResult(strategy=HookStrategy.CANCEL, params=response)
-        if result.strategy is HookStrategy.MODIFY:
+        result = _dispatch_result(instance, instance.post_request_hook, request_name, account, response, error)
+        if result.response is not None:
+            response = result.response
             modified = True
+        if result.strategy is HookStrategy.CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL, response=response)
+        if result.strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL):
+            modified = True
+        if result.strategy is HookStrategy.MODIFY_FINAL:
+            break
     return HookResult(
-        strategy=HookStrategy.MODIFY if modified else HookStrategy.CONTINUE,
-        params=response if modified else None,
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.DEFAULT,
+        response=response if modified else None,
     )
 
+
+def dispatch_update(update_name, account, update):
+    """Run update hooks registered for the matching Telegram update constructor."""
+    modified = False
+    for _, instance in _instances_for_hook("request", update_name):
+        result = _dispatch_result(instance, instance.on_update_hook, update_name, account, update)
+        if result.update is not None:
+            update = result.update
+            modified = True
+        if result.strategy is HookStrategy.CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL, update=update)
+        if result.strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL):
+            modified = True
+        if result.strategy is HookStrategy.MODIFY_FINAL:
+            break
+    return HookResult(
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.DEFAULT,
+        update=update if modified else None,
+    )
+
+
+def dispatch_updates(container_name, account, updates):
+    """Run hooks for a Telegram updates container."""
+    modified = False
+    for _, instance in _instances_for_hook("request", container_name):
+        result = _dispatch_result(instance, instance.on_updates_hook, container_name, account, updates)
+        if result.updates is not None:
+            updates = result.updates
+            modified = True
+        if result.strategy is HookStrategy.CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL, updates=updates)
+        if result.strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL):
+            modified = True
+        if result.strategy is HookStrategy.MODIFY_FINAL:
+            break
+    return HookResult(
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.DEFAULT,
+        updates=updates if modified else None,
+    )
 
 def dispatch_app_event(event_type):
     """Notify every loaded plugin about an application lifecycle event."""
