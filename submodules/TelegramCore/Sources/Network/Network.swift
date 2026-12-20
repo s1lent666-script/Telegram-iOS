@@ -49,14 +49,14 @@ public enum S1lentGramCorePluginHooks {
         self.storage.lock.unlock()
     }
 
-    fileprivate static func beforeRequest(account: Int64, name: String, payload: Data) -> RequestDecision {
+    static func beforeRequest(account: Int64, name: String, payload: Data) -> RequestDecision {
         self.storage.lock.lock()
         let handler = self.storage.preRequestHandler
         self.storage.lock.unlock()
         return handler?(account, name, payload) ?? RequestDecision()
     }
 
-    fileprivate static func afterRequest(account: Int64, name: String, payload: Data?, error: String?) -> Data? {
+    static func afterRequest(account: Int64, name: String, payload: Data?, error: String?) -> Data? {
         self.storage.lock.lock()
         let handler = self.storage.postRequestHandler
         self.storage.lock.unlock()
