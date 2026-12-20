@@ -176,7 +176,14 @@ jobs:
                   dispatch_update, dispatch_updates, _loaded
               )
               from base_plugin import BasePlugin, HookResult, HookStrategy
+              from s1lentgram_dependencies import (
+                  DependencyError, parse_requirement, _satisfies,
+                  _wheel_for_release, install_plugin_requirements,
+                  release_plugin_requirements
+              )
               from types import SimpleNamespace
+              import io
+              import zipfile
               sample_plugin = Path("examples/plugins/hello_world.plugin").read_text(encoding="utf-8")
               result = load_plugin("hello_world", sample_plugin, ("python.execute",))
               if result["class_name"] != "HelloWorldPlugin":
@@ -245,6 +252,49 @@ jobs:
                   raise SystemExit("Plugin menu priority ordering failed")
               if not unload_plugin("menu_probe"):
                   raise SystemExit("Menu test plugin did not unload")
+
+              package_name, specifiers = parse_requirement("requests>=2.28,<3.0,!=2.30.0")
+              if package_name != "requests" or not _satisfies("2.31.0", specifiers):
+                  raise SystemExit("Compound PEP 508 version constraints failed")
+              if _satisfies("2.30.0", specifiers):
+                  raise SystemExit("Excluded PEP 508 version was incorrectly accepted")
+              if parse_requirement("beautifulsoup4")[0] != "beautifulsoup4":
+                  raise SystemExit("Unpinned package requirement parsing failed")
+              try:
+                  parse_requirement("package @ https://example.invalid/package.whl")
+                  raise SystemExit("Direct URL requirement should be rejected")
+              except DependencyError:
+                  pass
+
+              universal = {
+                  "filename": "demo-1.0-py3-none-any.whl",
+                  "url": "https://files.pythonhosted.org/demo.whl",
+                  "digests": {"sha256": "0" * 64},
+              }
+              binary = {
+                  "filename": "demo-1.0-cp311-cp311-ios_arm64.whl",
+                  "url": "https://files.pythonhosted.org/demo-native.whl",
+                  "digests": {"sha256": "0" * 64},
+              }
+              if _wheel_for_release([binary, universal]) != universal:
+                  raise SystemExit("Universal pure-Python wheel selection failed")
+              if _wheel_for_release([binary]) is not None:
+                  raise SystemExit("Native wheel was incorrectly accepted")
+
+              install_plugin_requirements("empty_requirements_probe", "__requirements__ = []")
+              release_plugin_requirements("empty_requirements_probe")
+
+              with tempfile.TemporaryDirectory(prefix="s1lentgram-dependency-test-") as directory:
+                  wheel_buffer = io.BytesIO()
+                  with zipfile.ZipFile(wheel_buffer, "w") as archive:
+                      archive.writestr("safe_module.py", "VALUE = 1")
+                      archive.writestr("../escape.py", "VALUE = 2")
+                  from s1lentgram_dependencies import _safe_extract_wheel
+                  try:
+                      _safe_extract_wheel(wheel_buffer.getvalue(), Path(directory) / "site")
+                      raise SystemExit("Wheel path traversal should be rejected")
+                  except DependencyError:
+                      pass
               try:
                   load_plugin("../unsafe", sample_plugin, ("python.execute",))
               except ValueError:
