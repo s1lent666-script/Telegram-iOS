@@ -1,0 +1,281 @@
+name: S1lentGram full iOS integration build
+
+# Full device build used to validate the plugin integration against the complete Telegram iOS target.
+concurrency:
+  group: s1lentgram-full-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+# This workflow builds and validates the app but does not publish a GitHub Release.
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - s1lentgram/plugin-foundation
+    paths:
+      - ".github/workflows/plugin-integration-build.yml"
+      - "submodules/TelegramCore/Sources/Network/**"
+      - "submodules/TelegramCore/Sources/State/**"
+      - "submodules/TelegramUI/Sources/AppDelegate.swift"
+      - "submodules/TelegramUI/Sources/ChatController.swift"
+      - "submodules/SettingsUI/Sources/S1lentGram/**"
+      - "third-party/python-apple-support/app/**"
+      - "third-party/python-apple-support/Python.xcframework/**"
+      - "third-party/python-apple-support/PythonHome/**"
+      - "Telegram/Telegram-iOS/Info.plist"
+      - "versions.json"
+      - "build-system/**"
+      - "BUILD" 
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 360
+
+    steps:
+      - uses: actions/checkout@v2
+        with:
+          submodules: 'recursive'
+          fetch-depth: '0'
+
+      - name: Set active Xcode path
+        run: |
+          XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
+          sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+
+      - name: Create canonical source directory
+        run: |
+          set -x
+          sudo mkdir -p /Users/Shared
+          cp -R $GITHUB_WORKSPACE /Users/Shared/
+          mv /Users/Shared/$(basename $GITHUB_WORKSPACE) /Users/Shared/telegram-ios
+
+      - name: Fetch and verify CPython 3.11 iOS runtime
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import posixpath
+          import shutil
+          import tarfile
+          import tempfile
+          import urllib.request
+          from pathlib import Path, PurePosixPath
+
+          repository = Path("/Users/Shared/telegram-ios/third-party/python-apple-support")
+          repository.mkdir(parents=True, exist_ok=True)
+
+          release_url = "https://api.github.com/repos/beeware/Python-Apple-support/releases/tags/3.11-b13"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "S1lentGram-CI",
+          }
+          token = os.environ.get("GITHUB_TOKEN")
+          if token:
+              headers["Authorization"] = "Bearer " + token
+
+          request = urllib.request.Request(release_url, headers=headers)
+          with urllib.request.urlopen(request, timeout=60) as response:
+              release = json.load(response)
+
+          assets = [
+              asset for asset in release.get("assets", [])
+              if asset.get("name", "").startswith("Python-3.11-iOS-support.")
+              and asset.get("name", "").endswith(".tar.gz")
+          ]
+          if len(assets) != 1:
+              raise SystemExit(
+                  "Expected exactly one CPython 3.11 iOS support archive; found: "
+                  + ", ".join(asset.get("name", "<unnamed>") for asset in assets)
+              )
+
+          asset = assets[0]
+          expected_digest = asset.get("digest")
+          if not expected_digest or not expected_digest.startswith("sha256:"):
+              raise SystemExit(
+                  "GitHub did not publish a SHA-256 digest for " + asset["name"]
+                  + "; refusing to download an unverified runtime."
+              )
+
+          archive_path = repository / "Python-Apple-support.tar.gz"
+          download_request = urllib.request.Request(
+              asset["browser_download_url"],
+              headers={"User-Agent": "S1lentGram-CI"},
+          )
+          digest = hashlib.sha256()
+          with urllib.request.urlopen(download_request, timeout=300) as response:
+              with archive_path.open("wb") as output:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      output.write(chunk)
+                      digest.update(chunk)
+
+          actual_digest = "sha256:" + digest.hexdigest()
+          if actual_digest != expected_digest:
+              raise SystemExit(
+                  "CPython archive checksum mismatch: expected "
+                  + expected_digest + ", received " + actual_digest
+              )
+
+          with tempfile.TemporaryDirectory(prefix="s1lentgram-python-") as temporary:
+              temporary_path = Path(temporary)
+              with tarfile.open(archive_path, "r:gz") as archive:
+                  for member in archive.getmembers():
+                      member_path = PurePosixPath(member.name)
+                      if member_path.is_absolute() or ".." in member_path.parts:
+                          raise SystemExit("Unsafe path in CPython archive: " + member.name)
+                      if member.issym() or member.islnk():
+                          target = PurePosixPath(member.linkname)
+                          resolved = posixpath.normpath(
+                              str(member_path.parent / target)
+                          )
+                          if target.is_absolute() or resolved == ".." or resolved.startswith("../"):
+                              raise SystemExit("Unsafe link in CPython archive: " + member.name)
+                  archive.extractall(temporary_path)
+
+              xcframework = temporary_path / "Python.xcframework"
+              if not xcframework.is_dir():
+                  raise SystemExit("The CPython archive is missing its root Python.xcframework directory")
+
+              device_slice = xcframework / "ios-arm64"
+              framework = device_slice / "Python.framework"
+              standard_library = xcframework / "lib" / "python3.11"
+              extension_modules = device_slice / "lib-arm64" / "python3.11" / "lib-dynload"
+              if not framework.is_dir():
+                  raise SystemExit("The CPython archive has no iOS device Python.framework")
+              if not standard_library.is_dir():
+                  raise SystemExit("The CPython archive is missing Python.xcframework/lib/python3.11")
+              if not extension_modules.is_dir():
+                  raise SystemExit("The CPython archive is missing device lib-dynload modules")
+
+              # BeeWare ships Python.framework with C headers but no Swift module map.
+              # Provide the framework module declaration required by import Python.
+              for framework_path in xcframework.glob("*/Python.framework"):
+                  modules = framework_path / "Modules"
+                  modules.mkdir(exist_ok=True)
+                  (modules / "module.modulemap").write_text(
+                      'framework module Python {\n'
+                      '  header "Python.h"\n'
+                      '  export *\n'
+                          '}\n',
+                      encoding="utf-8",
+                  )
+
+              destination = repository / "Python.xcframework"
+              if destination.exists():
+                  shutil.rmtree(destination)
+              shutil.copytree(xcframework, destination, symlinks=False)
+
+              # Construct a self-contained PYTHONHOME tree. The support archive
+              # stores the pure-Python stdlib at the XCFramework root, while
+              # native extensions are architecture-specific inside the slice.
+              python_home = repository / "PythonHome"
+              if python_home.exists():
+                  shutil.rmtree(python_home)
+              python_home.mkdir(parents=True)
+              shutil.copytree(device_slice / "bin", python_home / "bin", symlinks=False)
+              shutil.copytree(device_slice / "include", python_home / "include", symlinks=False)
+              python_lib = python_home / "lib"
+              python_lib.mkdir()
+              shutil.copy2(device_slice / "lib" / "libpython3.11.dylib", python_lib / "libpython3.11.dylib")
+              shutil.copytree(standard_library, python_lib / "python3.11", symlinks=False)
+              shutil.copytree(
+                  extension_modules,
+                  python_lib / "python3.11" / "lib-dynload",
+                  symlinks=False,
+              )
+              host_sdk = python_home / "app"
+              shutil.copytree(repository / "app", host_sdk, symlinks=False)
+              if not (host_sdk / "s1lentgram.py").is_file():
+                  raise SystemExit("S1lentGram Python SDK module was not copied into PYTHONHOME")
+
+          archive_path.unlink()
+          print("Verified BeeWare CPython 3.11-b13:", asset["name"])
+          print("SHA-256:", actual_digest)
+          print("Embedded iOS device slice:", destination / "ios-arm64")
+          PY
+
+      - name: Build the App
+        run: |
+          set -x
+
+          # source code paths are included in the final binary, so we need to make them stable across builds
+          SOURCE_DIR=/Users/Shared/telegram-ios
+
+          # use canonical bazel root
+          BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
+          BAZEL_DISK_CACHE="/private/var/tmp/s1lentgram-bazel-disk-cache"
+          mkdir -p "$BAZEL_DISK_CACHE"
+
+          cd $SOURCE_DIR
+
+          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
+
+          export APP_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["app"]);')
+          export COMMIT_COUNT=$(git rev-list --count HEAD)
+          export COMMIT_COUNT="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
+          export BUILD_NUMBER="$COMMIT_COUNT"
+          echo "BUILD_NUMBER=$(echo $BUILD_NUMBER)" >> $GITHUB_ENV
+          echo "APP_VERSION=$(echo $APP_VERSION)" >> $GITHUB_ENV
+
+          # Import the local test identity and refresh expired fixture profiles in runner-only storage.
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          python3 build-system/Make/RenewFakeProfiles.py \
+            --source=build-system/fake-codesigning \
+            --output=build/fresh-fake-codesigning
+
+          # Confirm the temporary signing identity is still visible to rules_apple.
+          security find-identity -v -p codesigning
+
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot="$BAZEL_USER_ROOT" \
+            --cacheDir="$BAZEL_DISK_CACHE" \
+            build \
+            --configurationPath="build-system/appstore-configuration.json" \
+            --codesigningInformationPath=build/fresh-fake-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="$BUILD_NUMBER"
+
+          # collect ipa
+          OUTPUT_PATH="build/artifacts"
+          rm -rf "$OUTPUT_PATH"
+          mkdir -p "$OUTPUT_PATH"
+          # Bazel exposes the built outputs through bazel-bin. The previous
+          # bazel-out/applebin_ios glob did not match this repository's ios_arm64 output.
+          IPA_PATH="bazel-bin/Telegram/Telegram.ipa"
+          test -f "$IPA_PATH"
+          cp "$IPA_PATH" "$OUTPUT_PATH/Telegram.ipa"
+
+          # collect dSYMs from the same canonical Bazel output tree
+          mkdir -p build/DSYMs
+          find bazel-bin/Telegram -maxdepth 1 -name '*.dSYM' -print0 | while IFS= read -r -d '' f; do
+            cp -R "$f" build/DSYMs/
+          done
+          test "$(find build/DSYMs -maxdepth 1 -name '*.dSYM' | wc -l | tr -d ' ')" -gt 0
+          zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
+
+      - name: Verify IPA and dSYM outputs
+        run: |
+          set -euo pipefail
+          test -s /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+          test -s /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
+          /usr/bin/unzip -t /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+          /usr/bin/unzip -t /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
+
+      - name: Upload unsigned build for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: S1lentGram-iOS-build
+          path: |
+            /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
+            /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
+          if-no-files-found: error
+          retention-days: 7
