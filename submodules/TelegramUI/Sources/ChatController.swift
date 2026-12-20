@@ -4939,7 +4939,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         }
                         let title = command["text"] as? String ?? "Команда плагина"
                         let subtitle = command["subtext"] as? String ?? ""
-                        let displayTitle = subtitle.isEmpty ? title : "\\(title) — \\(subtitle)"
+                        let displayTitle = subtitle.isEmpty ? title : "\(title) — \(subtitle)"
                         items.append(.action(ContextMenuActionItem(text: displayTitle, icon: { _ in
                             return nil
                         }, action: { [weak self] _, dismiss in
