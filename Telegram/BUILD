@@ -408,6 +408,7 @@ swift_library(
         "//submodules/TelegramUI:TelegramUIAssets",
         "//submodules/TelegramUI/Components/Calls/CallScreen:Assets",
         ":GeneratedPresentationStrings/Resources/PresentationStrings.data",
+        "//third-party/python-apple-support:PythonRuntimeResources",
     ],
     deps = [
         "//submodules/TelegramUI:TelegramUI",
@@ -2064,7 +2065,6 @@ ios_application(
     resources = [
         ":LaunchScreen",
         ":S1lentGramSecretRoomResources",
-        "//third-party/python-apple-support:PythonRuntimeResources",
         #":DefaultAppIcon",
     ] + ([":WidgetRuntimeExtension_ExtensionPoint"] if telegram_has_widget_runtime_extension else []),
     frameworks = [
