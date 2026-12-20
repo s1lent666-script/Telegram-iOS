@@ -152,8 +152,7 @@ jobs:
                       'framework module Python {\n'
                       '  header "Python.h"\n'
                       '  export *\n'
-                      '  module * { export * }\n'
-                      '}\n',
+                          '}\n',
                       encoding="utf-8",
                   )
 
