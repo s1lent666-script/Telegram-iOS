@@ -65,7 +65,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         emptyLabel.numberOfLines = 0
         emptyLabel.font = .preferredFont(forTextStyle: .body)
         self.tableView.backgroundView = emptyLabel
-        self.tableView.tableHeaderView = S1lentGramLogoHeaderView()
+        self.tableView.tableHeaderView = S1lentGramLogoHeaderView(frame: CGRect(x: 0.0, y: 0.0, width: self.view.bounds.width, height: 154.0))
         self.view.addSubview(self.tableView)
 
         NSLayoutConstraint.activate([
