@@ -169,7 +169,11 @@ jobs:
               sys.path.insert(0, str(host_sdk))
               os.environ["S1LENTGRAM_PLUGIN_DATA_ROOT"] = str(root / "plugin-data")
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
-              from s1lentgram_runtime import load_plugin, unload_plugin, dispatch_send_message, _loaded
+              from s1lentgram_runtime import (
+                  load_plugin, unload_plugin, dispatch_send_message,
+                  dispatch_update, dispatch_updates, _loaded
+              )
+              from base_plugin import BasePlugin, HookResult, HookStrategy
               from types import SimpleNamespace
               sample_plugin = Path("examples/plugins/hello_world.plugin").read_text(encoding="utf-8")
               result = load_plugin("hello_world", sample_plugin, ("python.execute",))
@@ -184,6 +188,31 @@ jobs:
               hook_result = dispatch_send_message(0, params)
               if params.message != "Hello, Alice!" or hook_result.strategy.value != "modify":
                   raise SystemExit("Exteragram outgoing-message hook dispatcher compatibility check failed")
+
+              update_probe_source = """
+          from base_plugin import BasePlugin, HookResult, HookStrategy
+          class UpdateProbe(BasePlugin):
+              def on_plugin_load(self):
+                  self.add_on_update_hook("updateNewMessage")
+                  self.add_on_updates_hook("updates")
+              def on_update_hook(self, update_name, account, update):
+                  update.seen_by_plugin = True
+                  return HookResult(strategy=HookStrategy.MODIFY, update=update)
+              def on_updates_hook(self, container_name, account, updates):
+                  updates.seen_by_plugin = True
+                  return HookResult(strategy=HookStrategy.MODIFY, updates=updates)
+          """
+              update_probe = load_plugin("update_probe", update_probe_source, ("python.execute",))
+              update_value = SimpleNamespace()
+              update_result = dispatch_update("updateNewMessage", 0, update_value)
+              if not update_value.seen_by_plugin or update_result.strategy is not HookStrategy.MODIFY:
+                  raise SystemExit("Dedicated Telegram update hook dispatch failed")
+              updates_value = SimpleNamespace()
+              updates_result = dispatch_updates("updates", 0, updates_value)
+              if not updates_value.seen_by_plugin or updates_result.strategy is not HookStrategy.MODIFY:
+                  raise SystemExit("Dedicated Telegram updates-container hook dispatch failed")
+              if not unload_plugin("update_probe"):
+                  raise SystemExit("Update-hook test plugin did not unload")
               try:
                   load_plugin("../unsafe", sample_plugin, ("python.execute",))
               except ValueError:
