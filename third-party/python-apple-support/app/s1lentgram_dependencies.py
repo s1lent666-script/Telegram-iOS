@@ -55,7 +55,7 @@ def _version_key(value: str):
     # Small PEP 440 ordering subset: release, dev, alpha, beta, rc, final, post.
     text = str(value).lower().split("+", 1)[0]
     match = re.match(
-        r"^(\d+(?:\.\\d+)*)(?:(?:[-_.]?(a|alpha|b|beta|rc|pre|preview)(\\d*)|[-_.]?dev(\\d*)|[-_.]?post(\\d*)))?$",
+        r"^(\d+(?:\.\d+)*)(?:(?:[-_.]?(a|alpha|b|beta|rc|pre|preview)(\d*)|[-_.]?dev(\d*)|[-_.]?post(\d*)))?$",
         text,
     )
     if not match:
