@@ -1,12 +1,42 @@
-__id__ = "sample.hello"
-__name__ = "Hello S1lentGram"
-__version__ = "1.0.0"
+__id__ = "hello_world"
+__name__ = "Hello World"
+__description__ = "An Exteragram-style plugin used to verify the iOS compatibility layer."
 __author__ = "S1lentGram"
-__description__ = "Проверочный Python-плагин."
-__permissions__ = "python.execute"
+__version__ = "1.0.0"
+__icon__ = "exteraPlugins/1"
+__app_version__ = ">=12.5.1"
+__sdk_version__ = ">=1.4.4.3"
+__requirements__ = []
+__category__ = ["chats", "tools"]
 
-from s1lentgram import PluginContext, log
+from base_plugin import BasePlugin, HookResult, HookStrategy
+from ui.settings import Header, Input
 
-context = PluginContext(__plugin_id__, frozenset(__plugin_permissions__))
-context.require_permission("python.execute")
-log(f"Hello from {context.plugin_id}!")
+
+class HelloWorldPlugin(BasePlugin):
+    def on_plugin_load(self):
+        self.add_on_send_message_hook()
+        self.logger.info("Hello World plugin loaded")
+
+    def create_settings(self):
+        return [
+            Header(text="Greeting"),
+            Input(
+                key="template",
+                text="Greeting template",
+                default="Hello, {name}!",
+                subtext="Use {name} for the entered name.",
+            ),
+        ]
+
+    def on_send_message_hook(self, account, params):
+        message = getattr(params, "message", None)
+        if not isinstance(message, str) or not message.startswith(".hello"):
+            return HookResult()
+        parts = message.strip().split(" ", 1)
+        if len(parts) < 2 or not parts[1].strip():
+            params.message = "Usage: .hello <name>"
+        else:
+            template = self.get_setting("template", "Hello, {name}!")
+            params.message = template.format(name=parts[1].strip())
+        return HookResult(strategy=HookStrategy.MODIFY, params=params)
