@@ -575,7 +575,7 @@ public final class AccountStateManager {
             self.queue.async {
                 // Plugins observe incoming update data, but cannot mutate Telegram's authoritative
                 // pts/qts/seq state machine or prevent the normal update processor from running.
-                let pluginAccountId = self.accountPeerId.id._internalGetInt64Value()
+                let pluginAccountId = self.network.accountId
                 for group in groups {
                     let groupPayload = String(describing: group)
                     S1lentGramCorePluginHooks.receivedUpdates(
