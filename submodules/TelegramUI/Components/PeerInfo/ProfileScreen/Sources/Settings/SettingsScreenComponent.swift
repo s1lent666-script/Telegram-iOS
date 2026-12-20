@@ -61,6 +61,8 @@ final class SettingsScreenComponent: Component {
         private var isInUpdate = false
         /// The Settings cards, under the header (`SettingsRowBuilder`).
         private let sectionStackView = ProfileSectionStackView()
+        /// S1lentGram identity card at the top of the main Settings page.
+        private let s1lentGramBrandView = S1lentGramSettingsBrandView()
         private var rowContents: [String: ProfileInfoRowCustomContent] = [:]
         private var rowActions: [String: SettingsRowAction] = [:]
         private var accountMenus: [String: AccountRecordId] = [:]
@@ -98,6 +100,7 @@ final class SettingsScreenComponent: Component {
             self.addSubview(self.searchContentHost.view)
             self.addSubview(self.searchBarHost.view)
             self.core.pageContentView.insertSubview(self.sectionStackView, belowSubview: self.core.pocketView)
+            self.core.pageContentView.insertSubview(self.s1lentGramBrandView, belowSubview: self.sectionStackView)
             self.sectionStackView.onTap = { [weak self] id, _ in
                 guard let self, let action = self.rowActions[id] else {
                     return
@@ -308,7 +311,7 @@ final class SettingsScreenComponent: Component {
                     bandWidth: bandWidth,
                     snapshot: snapshot,
                     cardRowHeights: [],
-                    leadingCardHeights: stackHeight > 0.0 ? [stackHeight] : [],
+                    leadingCardHeights: self.isEditing ? (stackHeight > 0.0 ? [stackHeight] : []) : [76.0] + (stackHeight > 0.0 ? [stackHeight] : []),
                     reservesButtonsBand: false,
                     look: look,
                     gradient: gradient,
@@ -337,7 +340,15 @@ final class SettingsScreenComponent: Component {
                     self.headerColorEdgeMiddleY = ownGradient != nil ? headerColorFade.middleY : nil
                     self.updateHeaderColor(gradient: ownGradient, fade: headerColorFade, width: availableSize.width, transition: self.isSwitchingLook ? transition : .immediate)
                     hasHeaderColorLayout = true
-                    if let stackFrame = header.layout.leadingCardFrames.first, !self.isEditing {
+                    if !self.isEditing, let brandFrame = header.layout.leadingCardFrames.first {
+                        self.s1lentGramBrandView.isHidden = false
+                        transition.setFrame(view: self.s1lentGramBrandView, frame: brandFrame)
+                    } else {
+                        self.s1lentGramBrandView.isHidden = true
+                    }
+                    let stackFrameIndex = self.isEditing ? 0 : 1
+                    if header.layout.leadingCardFrames.indices.contains(stackFrameIndex), !self.isEditing {
+                        let stackFrame = header.layout.leadingCardFrames[stackFrameIndex]
                         self.sectionStackView.isHidden = false
                         transition.setFrame(view: self.sectionStackView, frame: stackFrame)
                         self.sectionStackView.update(background: { cardBackground(stackFrame.minY, $0) }, colors: cardColors, transition: transition)
@@ -686,5 +697,98 @@ final class SettingsScreenComponent: Component {
 
     func update(view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<EnvironmentType>, transition: ComponentTransition) -> CGSize {
         return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
+    }
+}
+
+
+/// Lightweight S1lentGram brand card used by the main Settings tab.
+@MainActor
+private final class S1lentGramSettingsBrandView: UIView {
+    private let logoButton = UIButton(type: .custom)
+    private let titleLabel = UILabel()
+    private let subtitleLabel = UILabel()
+    private let emitter = CAEmitterLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+
+        logoButton.translatesAutoresizingMaskIntoConstraints = false
+        logoButton.setImage(UIImage(named: "S1lentGramLogo"), for: .normal)
+        logoButton.imageView?.contentMode = .scaleAspectFit
+        logoButton.accessibilityLabel = "S1lentGram"
+        logoButton.addTarget(self, action: #selector(logoPressed), for: .touchUpInside)
+        addSubview(logoButton)
+
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.text = "S1lentGram"
+        titleLabel.font = .systemFont(ofSize: 17.0, weight: .semibold)
+        titleLabel.textColor = .label
+        addSubview(titleLabel)
+
+        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+        subtitleLabel.text = "Настройки приложения"
+        subtitleLabel.font = .systemFont(ofSize: 12.0, weight: .regular)
+        subtitleLabel.textColor = .secondaryLabel
+        addSubview(subtitleLabel)
+
+        NSLayoutConstraint.activate([
+            logoButton.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16.0),
+            logoButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            logoButton.widthAnchor.constraint(equalToConstant: 48.0),
+            logoButton.heightAnchor.constraint(equalToConstant: 48.0),
+            titleLabel.leadingAnchor.constraint(equalTo: logoButton.trailingAnchor, constant: 12.0),
+            titleLabel.topAnchor.constraint(equalTo: centerYAnchor, constant: -13.0),
+            subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2.0)
+        ])
+
+        emitter.emitterShape = .circle
+        emitter.emitterMode = .outline
+        emitter.renderMode = .additive
+        emitter.birthRate = 0.0
+        let particle = CAEmitterCell()
+        particle.contents = Self.particleImage().cgImage
+        particle.birthRate = 24.0
+        particle.lifetime = 0.7
+        particle.velocity = 62.0
+        particle.velocityRange = 28.0
+        particle.scale = 0.045
+        particle.scaleRange = 0.02
+        particle.alphaSpeed = -1.25
+        particle.emissionRange = .pi * 2.0
+        emitter.emitterCells = [particle]
+        layer.addSublayer(emitter)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        emitter.frame = bounds
+        emitter.emitterPosition = CGPoint(x: 40.0, y: bounds.midY)
+        emitter.emitterSize = CGSize(width: 48.0, height: 48.0)
+    }
+
+    @objc private func logoPressed() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let bounce = CAKeyframeAnimation(keyPath: "transform.scale")
+        bounce.values = [1.0, 0.88, 1.07, 1.0]
+        bounce.duration = 0.36
+        logoButton.layer.add(bounce, forKey: "s1lentgram.settings.logo.tap")
+        emitter.birthRate = 1.0
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+            self?.emitter.birthRate = 0.0
+        }
+    }
+
+    private static func particleImage() -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8.0, height: 8.0))
+        return renderer.image { context in
+            UIColor.white.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 1.0, y: 1.0, width: 6.0, height: 6.0))
+        }
     }
 }
