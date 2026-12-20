@@ -201,6 +201,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.appearance.accent = S1lentGramAppearance.color(for: preset)
         self.syncSliders()
         self.updatePreview()
+        self.persistAndApply()
     }
 
     private func syncSliders() {
@@ -217,6 +218,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
             blue: Double(self.blueSlider.value / 255)
         )
         self.updatePreview()
+        self.persistAndApply()
     }
 
     private func updatePreview() {
@@ -234,6 +236,16 @@ public final class S1lentGramAppearanceViewController: ViewController {
             Int((self.appearance.accent.green * 255).rounded()),
             Int((self.appearance.accent.blue * 255).rounded())
         )
+    }
+
+    private func persistAndApply() {
+        do {
+            try self.store.save(self.appearance)
+            self.applyTelegramTheme()
+            S1lentGramAppearanceApplier.apply(self.appearance)
+        } catch {
+            self.statusLabel.text = "Не удалось сохранить цвет: \(error.localizedDescription)"
+        }
     }
 
     private func argb(_ color: S1lentGramRGBColor) -> UInt32 {
@@ -264,39 +276,19 @@ public final class S1lentGramAppearanceViewController: ViewController {
         }.start()
     }
 
-    private func resetTelegramTheme() {
-        let accountManager = self.context.sharedContext.accountManager
-        let _ = accountManager.transaction { transaction -> Void in
-            transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
-                let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
-                var accentColors = current.themeSpecificAccentColors
-                accentColors.removeValue(forKey: current.theme.generalThemeReference.index)
-                accentColors.removeValue(forKey: current.automaticThemeSwitchSetting.theme.generalThemeReference.index)
-                return EnginePreferencesEntry(current.withUpdatedThemeSpecificAccentColors(accentColors))
-            })
-        }.start()
-    }
 
     @objc private func saveTapped() {
-        do {
-            try self.store.save(self.appearance)
-            self.applyTelegramTheme()
-            S1lentGramAppearanceApplier.apply(self.appearance)
-            self.statusLabel.text = "Акцент и цвет исходящих сообщений применены к теме Telegram."
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        } catch {
-            self.statusLabel.text = "Не удалось сохранить цвет: \(error.localizedDescription)"
-        }
+        self.persistAndApply()
+        self.statusLabel.text = "Акцент и цвет исходящих сообщений применены к теме Telegram."
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
     @objc private func resetTapped() {
-        self.store.reset()
         self.appearance = .defaultValue
         self.syncSliders()
         self.updatePreview()
-        self.resetTelegramTheme()
-        S1lentGramAppearanceApplier.apply(self.appearance)
-        self.statusLabel.text = "Удалён пользовательский акцент. Возвращена стандартная тема Telegram."
+        self.persistAndApply()
+        self.statusLabel.text = "Возвращена стандартная красная тема S1lentGram."
     }
 }
 
