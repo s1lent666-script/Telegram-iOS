@@ -1,5 +1,6 @@
 """Lifecycle loader and dispatchers for send, request, update, and app-event hooks on iOS."""
 import inspect
+import json
 import re
 import sys
 import types
@@ -178,7 +179,7 @@ def make_native_update(update_name, payload):
         decoded = payload
     if isinstance(decoded, dict):
         update = _native_namespace_value(decoded)
-        if not isinstance(update, SimpleNamespace):
+        if not isinstance(update, types.SimpleNamespace):
             update = types.SimpleNamespace()
     else:
         update = types.SimpleNamespace()
