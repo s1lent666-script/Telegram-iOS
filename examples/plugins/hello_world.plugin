@@ -1,0 +1,12 @@
+__id__ = "sample.hello"
+__name__ = "Hello S1lentGram"
+__version__ = "1.0.0"
+__author__ = "S1lentGram"
+__description__ = "Проверочный Python-плагин."
+__permissions__ = "python.execute"
+
+from s1lentgram import PluginContext, log
+
+context = PluginContext(__plugin_id__, frozenset(__plugin_permissions__))
+context.require_permission("python.execute")
+log(f"Hello from {context.plugin_id}!")
