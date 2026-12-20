@@ -315,7 +315,7 @@ jobs:
                   "updateNewMessage",
                   '{"message":{"id":42,"text":"hello"},"pts":9}'
               )
-              update_result = dispatch_update("updateNewMessage", 0, update_value)
+              update_result = dispatch_update("updateNewMessage", 13, update_value)
               if not update_value.seen_by_plugin or update_result.strategy is not HookStrategy.MODIFY:
                   raise SystemExit("Dedicated Telegram update hook dispatch failed")
               if _loaded["update_probe"][1].update_account != 13:
@@ -326,7 +326,7 @@ jobs:
                   "Updates",
                   '{"updates":[{"id":1},{"id":2}],"seq":4}'
               )
-              updates_result = dispatch_updates("Updates", 0, updates_value)
+              updates_result = dispatch_updates("Updates", 13, updates_value)
               if not updates_value.seen_by_plugin or updates_result.strategy is not HookStrategy.MODIFY:
                   raise SystemExit("Dedicated Telegram updates-container hook dispatch failed")
               if _loaded["update_probe"][1].container_account != 13:
