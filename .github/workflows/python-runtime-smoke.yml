@@ -324,13 +324,34 @@ jobs:
               if not unload_plugin("request_probe"):
                   raise SystemExit("Request-hook test plugin did not unload")
 
-              from s1lentgram_ios import IOSClient
-              ios_client = IOSClient()
+              from s1lentgram_ios import IOSClient, IOSPermissionError
+              from types import SimpleNamespace
+              granted_ios_plugin = SimpleNamespace(
+                  _plugin_id="native_api_probe",
+                  _plugin_permissions=frozenset({
+                      "device.info", "system.dialog", "clipboard.write",
+                      "url.open", "device.haptics", "notifications.post", "share.present"
+                  }),
+              )
+              ios_client = IOSClient(plugin=granted_ios_plugin)
               if ios_client.get_platform() != "ios" or ios_client.get_device_info()["platform"] != "ios":
                   raise SystemExit("Native iOS client metadata API did not identify iOS")
               native_action = ios_client.copy_text("S1lentGram native bridge")
               if native_action.get("__s1lentgram_native_action__") != "copy_text" or native_action.get("required_permission") != "clipboard.write":
                   raise SystemExit("Native clipboard action did not include its required capability")
+              if ios_client.show_alert("Test", "Dialog").get("required_permission") != "system.dialog":
+                  raise SystemExit("Native dialog action did not include its required capability")
+              if ios_client.haptic("success").get("required_permission") != "device.haptics":
+                  raise SystemExit("Native haptic action did not include its required capability")
+              if ios_client.share_text("Share").get("__s1lentgram_native_action__") != "share_text":
+                  raise SystemExit("Native share-sheet action was not generated")
+              if ios_client.show_notification("Title", "Body").get("required_permission") != "notifications.post":
+                  raise SystemExit("Native notification action did not include its required capability")
+              try:
+                  IOSClient().copy_text("must be denied")
+                  raise SystemExit("Unbound iOS client unexpectedly received clipboard permission")
+              except IOSPermissionError:
+                  pass
               try:
                   ios_client.open_url("javascript:alert(1)")
                   raise SystemExit("Unsafe URL scheme was accepted by the iOS client facade")
