@@ -677,6 +677,21 @@ public actor S1lentGramPythonRuntime {
 
         // CPython reads the shared standard library relative to PYTHONHOME;
         // PYTHONPATH adds the host SDK and the architecture-specific extension modules.
+        guard let applicationSupportURL = FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        ).first else {
+            throw RuntimeError.applicationPathNotFound
+        }
+        let pluginDataURL = applicationSupportURL
+            .appendingPathComponent("S1lentGram", isDirectory: true)
+            .appendingPathComponent("PluginData", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: pluginDataURL,
+            withIntermediateDirectories: true
+        )
+        setenv("S1LENTGRAM_PLUGIN_DATA_ROOT", pluginDataURL.path, 1)
+
         setenv("PYTHONHOME", pythonHomeURL.path, 1)
         let pythonPath = [
             applicationPathURL.path,
