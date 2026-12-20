@@ -49,17 +49,22 @@ The Python compatibility layer is connected to the app's real Telegram pipelines
 
 Loaded plugin menu items are exposed in native message, chat, and profile context menus. Callbacks that accept one argument receive a small native context object (for example `message_id`, `peer_id`, `text`, or `peer_title`). Menu callbacks may return a declarative native action.
 
-The `s1lentgram_ios` module and `BasePlugin.client()` provide portable iOS operations:
-- `get_platform()` and `get_device_info()` for non-sensitive platform metadata.
-- `show_alert(title, message)` for a native alert.
-- `copy_text(text)`, requiring `clipboard.write`.
-- `open_url(url)`, limited to `http`, `https`, and `tg`, requiring `url.open`.
-- `haptic(style)`, requiring `device.haptics`.
+The `s1lentgram_ios` module and `BasePlugin.client()` provide portable iOS operations. Inside a plugin subclass, use `client = self.client()`:
+- `get_platform()`: returns `ios`.
+- `get_device_info()`: non-sensitive OS, architecture and Python metadata; requires `device.info`.
+- `show_alert(title, message)`: native UIKit alert; requires `system.dialog`.
+- `copy_text(text)`: writes to the iOS pasteboard; requires `clipboard.write`.
+- `open_url(url)`: opens only `http`, `https`, and `tg` URLs; requires `url.open`.
+- `haptic(style)`: UIKit notification/impact feedback; requires `device.haptics`.
+- `show_notification(title, body, identifier="")`: schedules an immediate local notification; requires `notifications.post` and also respects the iOS notification authorization prompt/settings.
+- `share_text(text)`: opens the native iOS share sheet; requires `share.present`.
+
+The Python facade checks the plugin's granted capability set before creating an action. The Swift host independently checks the persisted grant again immediately before executing the action. An unbound `IOSClient()` fails closed for permission-gated operations; plugin code should use `self.client()`.
 
 Declare required native capabilities in plugin metadata, for example:
 
 ```python
-__permissions__ = "python.execute,clipboard.write,device.haptics"
+__permissions__ = "python.execute,device.info,system.dialog,clipboard.write,url.open,device.haptics,notifications.post,share.present"
 ```
 
 These are iOS-native compatibility helpers, not Android Java or Xposed emulation. Android-only classes, reflection hooks, and framework internals must be ported to the available iOS APIs rather than imported unchanged.
