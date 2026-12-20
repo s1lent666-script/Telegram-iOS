@@ -150,7 +150,7 @@ jobs:
                   modules.mkdir(exist_ok=True)
                   (modules / "module.modulemap").write_text(
                       'framework module Python {\n'
-                      '  umbrella header "Python.h"\n'
+                      '  header "Python.h"\n'
                       '  export *\n'
                       '  module * { export * }\n'
                       '}\n',
