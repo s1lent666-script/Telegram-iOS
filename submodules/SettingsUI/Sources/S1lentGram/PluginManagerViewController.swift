@@ -27,6 +27,27 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         self.reloadPlugins()
+        self.activateEnabledPythonPlugins()
+    }
+
+    private func activateEnabledPythonPlugins() {
+        guard let store = self.store, let permissionStore = self.permissionStore else {
+            return
+        }
+        Task {
+            let failed = try? await S1lentGramPythonRuntime.shared.activateEnabledPlugins(
+                from: store,
+                permissionStore: permissionStore
+            )
+            if let failed, !failed.isEmpty {
+                self.showImportError(NSError(
+                    domain: "S1lentGramPluginRuntime",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "Не удалось запустить плагины: " + failed.joined(separator: ", ")]
+                ))
+                self.reloadPlugins()
+            }
+        }
     }
 
     public override func viewDidLoad() {
@@ -207,7 +228,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         if plugin.isEnabled {
             Task {
                 do {
-                    try await S1lentGramPythonRuntime().unloadPlugin(id: plugin.manifest.id)
+                    try await S1lentGramPythonRuntime.shared.unloadPlugin(id: plugin.manifest.id)
                     try await store.setEnabled(false, id: plugin.manifest.id)
                     self.reloadPlugins()
                 } catch {
@@ -255,7 +276,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                         // runs inside the app process, not in a sandbox.
                         if requested.contains(.executePython) {
                             do {
-                                try await S1lentGramPythonRuntime().executeInstalledPlugin(
+                                try await S1lentGramPythonRuntime.shared.executeInstalledPlugin(
                                     pluginID: plugin.manifest.id,
                                     from: store,
                                     permissionStore: permissionStore
@@ -310,7 +331,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             alert.addAction(UIAlertAction(title: "Удалить", style: .destructive) { _ in
                 Task {
                     do {
-                        try await S1lentGramPythonRuntime().unloadPlugin(id: plugin.manifest.id)
+                        try await S1lentGramPythonRuntime.shared.unloadPlugin(id: plugin.manifest.id)
                         try await store.remove(id: plugin.manifest.id)
                         try await self.permissionStore?.removeGrants(for: plugin.manifest.id)
                         self.reloadPlugins()
