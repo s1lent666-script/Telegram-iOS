@@ -164,7 +164,7 @@ def dispatch_post_request(request_name, account, response, error=None):
 
 def _native_namespace_value(value):
     if isinstance(value, dict):
-        return SimpleNamespace(**{str(key): _native_namespace_value(item) for key, item in value.items()})
+        return types.SimpleNamespace(**{str(key): _native_namespace_value(item) for key, item in value.items()})
     if isinstance(value, list):
         return [_native_namespace_value(item) for item in value]
     return value
@@ -179,9 +179,9 @@ def make_native_update(update_name, payload):
     if isinstance(decoded, dict):
         update = _native_namespace_value(decoded)
         if not isinstance(update, SimpleNamespace):
-            update = SimpleNamespace()
+            update = types.SimpleNamespace()
     else:
-        update = SimpleNamespace()
+        update = types.SimpleNamespace()
     update.name = str(update_name)
     update.payload = _native_namespace_value(decoded)
     return update
