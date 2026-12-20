@@ -470,6 +470,12 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 continue
             }
         }
+        let menuItems = S1lentGramPythonRuntime.menuDescriptors(pluginID: plugin.manifest.id)
+        if !menuItems.isEmpty {
+            alert.addAction(UIAlertAction(title: "Команды плагина (\(menuItems.count))", style: .default) { _ in
+                self.presentPluginCommands(for: plugin, items: menuItems)
+            })
+        }
         alert.addAction(UIAlertAction(title: "Отозвать все разрешения", style: .destructive) { _ in
             self.revokePluginPermissions(plugin)
         })
@@ -479,6 +485,63 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1.0, height: 1.0)
         }
         self.present(alert, animated: true)
+    }
+
+    private func presentPluginCommands(
+        for plugin: S1lentGramPluginStore.InstalledPlugin,
+        items: [[String: Any]]
+    ) {
+        let alert = UIAlertController(
+            title: "Команды · \(plugin.manifest.name)",
+            message: nil,
+            preferredStyle: .actionSheet
+        )
+        for item in items {
+            let itemID = item["item_id"] as? String ?? ""
+            let title = item["text"] as? String ?? itemID
+            let subtext = item["subtext"] as? String ?? ""
+            let menuType = item["menu_type"] as? String ?? ""
+            let displayTitle = subtext.isEmpty ? title : "\(title) — \(subtext)"
+            alert.addAction(UIAlertAction(title: displayTitle, style: .default) { _ in
+                self.runPluginMenuItem(plugin, itemID: itemID, title: title, menuType: menuType)
+            })
+        }
+        alert.addAction(UIAlertAction(title: "Назад", style: .cancel) { _ in
+            self.presentPluginSettings(for: plugin)
+        })
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = self.view
+            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1.0, height: 1.0)
+        }
+        self.present(alert, animated: true)
+    }
+
+    private func runPluginMenuItem(
+        _ plugin: S1lentGramPluginStore.InstalledPlugin,
+        itemID: String,
+        title: String,
+        menuType: String
+    ) {
+        do {
+            let result = try S1lentGramPythonRuntime.invokePluginMenuItem(
+                pluginID: plugin.manifest.id,
+                itemID: itemID
+            )
+            let alert = UIAlertController(
+                title: title,
+                message: result ?? "Команда выполнена. (\(menuType))",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "ОК", style: .default) { _ in
+                self.presentPluginCommands(
+                    for: plugin,
+                    items: S1lentGramPythonRuntime.menuDescriptors(pluginID: plugin.manifest.id)
+                )
+            })
+            self.present(alert, animated: true)
+        } catch {
+            self.showImportError(error)
+        }
     }
 
     private func revokePluginPermissions(_ plugin: S1lentGramPluginStore.InstalledPlugin) {
