@@ -321,19 +321,16 @@ public actor S1lentGramPythonRuntime {
             .joined(separator: ", ") + "]"
         let bootstrap = """
         import base64 as _s1lentgram_base64
+        import s1lentgram_runtime as _s1lentgram_runtime
         _s1lentgram_plugin_id = '\(pluginID)'
         _s1lentgram_permissions = \(permissionLiteral)
         _s1lentgram_source = _s1lentgram_base64.b64decode('\(sourceBase64)').decode('utf-8')
-        _s1lentgram_globals = {
-            "__name__": "s1lentgram_plugin_" + _s1lentgram_plugin_id,
-            "__file__": "<s1lentgram-plugin:" + _s1lentgram_plugin_id + ">",
-            "__plugin_id__": _s1lentgram_plugin_id,
-            "__plugin_permissions__": tuple(_s1lentgram_permissions),
-        }
-        exec(compile(_s1lentgram_source, _s1lentgram_globals["__file__"], "exec"),
-             _s1lentgram_globals, _s1lentgram_globals)
-        """
-        let status = bootstrap.withCString { sourcePointer in
+        _s1lentgram_runtime.load_plugin(
+            _s1lentgram_plugin_id,
+            _s1lentgram_source,
+            _s1lentgram_permissions,
+        )
+        """        let status = bootstrap.withCString { sourcePointer in
             PyRun_SimpleStringFlags(sourcePointer, nil)
         }
         guard status == 0 else {
