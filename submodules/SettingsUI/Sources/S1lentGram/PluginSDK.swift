@@ -234,6 +234,7 @@ public actor S1lentGramPythonRuntime {
         case invalidPluginIdentifier
         case sourceTooLarge
         case permissionDenied
+        case pluginNotEnabled
         case interpreterNotEmbedded
         case pythonHomeNotFound
         case applicationPathNotFound
@@ -251,6 +252,33 @@ public actor S1lentGramPythonRuntime {
         #else
         return false
         #endif
+    }
+
+    /// Loads and executes an installed plugin only when it is enabled and
+    /// every declared capability (including Python execution) has been granted.
+    public func executeInstalledPlugin(
+        pluginID: String,
+        from store: S1lentGramPluginStore,
+        permissionStore: S1lentGramPluginPermissionStore
+    ) async throws {
+        let records = try await store.installedPlugins()
+        guard let record = records.first(where: { $0.manifest.id == pluginID }),
+              record.isEnabled else {
+            throw RuntimeError.pluginNotEnabled
+        }
+        guard record.manifest.requestedCapabilities.contains(.executePython) else {
+            throw RuntimeError.permissionDenied
+        }
+
+        let granted = try await permissionStore.grantedCapabilities(for: pluginID)
+        guard record.manifest.requestedCapabilities.isSubset(of: granted),
+              granted.contains(.executePython) else {
+            throw RuntimeError.permissionDenied
+        }
+
+        let source = try await store.source(for: pluginID)
+        let context = S1lentGramPluginContext(grantedCapabilities: granted)
+        try self.execute(source: source, pluginID: pluginID, context: context)
     }
 
     /// Execute a plugin source string after validating its identity, size and
