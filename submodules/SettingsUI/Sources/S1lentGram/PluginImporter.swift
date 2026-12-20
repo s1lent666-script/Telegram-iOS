@@ -1,7 +1,7 @@
 import Foundation
 
 /// Parses Exteragram-style .plugin headers without executing plugin code.
-/// Python/DEX payloads are treated as inert text on iOS.
+/// Parsing never executes source; Python execution is handled separately by the opt-in runtime.
 public enum S1lentGramPluginImporter {
     public static let maximumFileSize = 2 * 1024 * 1024
 
@@ -17,6 +17,26 @@ public enum S1lentGramPluginImporter {
 
         private enum CodingKeys: String, CodingKey {
             case id, name, version, author, summary, appVersion, sdkVersion, requestedCapabilities
+        }
+
+        public init(
+            id: String,
+            name: String,
+            version: String,
+            author: String,
+            summary: String,
+            appVersion: String?,
+            sdkVersion: String?,
+            requestedCapabilities: Set<S1lentGramPluginCapability> = []
+        ) {
+            self.id = id
+            self.name = name
+            self.version = version
+            self.author = author
+            self.summary = summary
+            self.appVersion = appVersion
+            self.sdkVersion = sdkVersion
+            self.requestedCapabilities = requestedCapabilities
         }
 
         public init(from decoder: Decoder) throws {
