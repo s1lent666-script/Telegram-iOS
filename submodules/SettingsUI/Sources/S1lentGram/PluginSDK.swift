@@ -442,6 +442,7 @@ public actor S1lentGramPythonRuntime {
         import base64 as _s1lentgram_base64
         import s1lentgram_runtime as _s1lentgram_runtime
         import s1lentgram_dependencies as _s1lentgram_dependencies
+        _s1lentgram_dependency_error_text = ""
         _s1lentgram_plugin_id = '\(pluginID)'
         _s1lentgram_permissions = \(permissionLiteral)
         _s1lentgram_source = _s1lentgram_base64.b64decode('\(sourceBase64)').decode('utf-8')
@@ -466,7 +467,10 @@ public actor S1lentGramPythonRuntime {
                let globals = PyModule_GetDict(mainModule),
                let errorObject = "_s1lentgram_dependency_error_text".withCString({ PyDict_GetItemString(globals, $0) }),
                let errorPointer = PyUnicode_AsUTF8(errorObject) {
-                throw RuntimeError.dependencyInstallationFailed(String(cString: errorPointer))
+                let details = String(cString: errorPointer)
+                if !details.isEmpty {
+                    throw RuntimeError.dependencyInstallationFailed(details)
+                }
             }
             throw RuntimeError.executionFailed(status)
         }
