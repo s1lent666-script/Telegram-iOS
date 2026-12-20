@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Plugin source remains inert; this screen does not execute Python or DEX.
 @MainActor
 public final class S1lentGramPluginManagerViewController: ViewController, UITableViewDataSource, UITableViewDelegate, UIDocumentPickerDelegate {
-    private enum ManagerError: Error { case storeUnavailable }
+    private enum ManagerError: Error { case storeUnavailable, permissionStoreUnavailable }
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let store: S1lentGramPluginStore?
     private let permissionStore: S1lentGramPluginPermissionStore?
@@ -138,6 +138,8 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 message = "В файле отсутствует обязательное название __name__."
             case .unsupportedFileType:
                 message = "Выбери файл с расширением .plugin."
+            case .unsupportedCapability:
+                message = "Плагин запрашивает неизвестное разрешение. Импорт остановлен."
             }
         } else if let storeError = error as? S1lentGramPluginStore.StoreError {
             switch storeError {
@@ -150,8 +152,13 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             case .applicationSupportUnavailable:
                 message = "iOS не предоставила доступ к локальному хранилищу приложения."
             }
-        } else if error is ManagerError {
-            message = "Не удалось создать локальное хранилище плагинов."
+        } else if let managerError = error as? ManagerError {
+            switch managerError {
+            case .storeUnavailable:
+                message = "Не удалось создать локальное хранилище плагинов."
+            case .permissionStoreUnavailable:
+                message = "Не удалось открыть хранилище разрешений. Плагин не включён."
+            }
         } else {
             message = error.localizedDescription
         }
@@ -167,15 +174,73 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         guard self.plugins.indices.contains(indexPath.row), let store = self.store else { return }
         let plugin = self.plugins[indexPath.row]
-        Task {
-            do {
-                try await store.setEnabled(!plugin.isEnabled, id: plugin.manifest.id)
-                self.reloadPlugins()
-            } catch {
-                self.showImportError(error)
+
+        if plugin.isEnabled {
+            Task {
+                do {
+                    try await store.setEnabled(false, id: plugin.manifest.id)
+                    self.reloadPlugins()
+                } catch {
+                    self.showImportError(error)
+                }
             }
+        } else if plugin.manifest.requestedCapabilities.isEmpty {
+            Task {
+                do {
+                    try await store.setEnabled(true, id: plugin.manifest.id)
+                    self.reloadPlugins()
+                } catch {
+                    self.showImportError(error)
+                }
+            }
+        } else {
+            guard let permissionStore = self.permissionStore else {
+                self.showImportError(ManagerError.permissionStoreUnavailable)
+                tableView.deselectRow(at: indexPath, animated: true)
+                return
+            }
+            let requested = plugin.manifest.requestedCapabilities
+            let permissionNames = requested
+                .map { self.permissionDescription($0) }
+                .sorted()
+                .joined(separator: "\n")
+            let alert = UIAlertController(
+                title: "Разрешения плагина",
+                message: "«\(plugin.manifest.name)» запрашивает доступ:\n\n\(permissionNames)\n\nРазрешить эти возможности и включить плагин?",
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
+            alert.addAction(UIAlertAction(title: "Разрешить и включить", style: .default) { _ in
+                Task {
+                    do {
+                        try await permissionStore.setGrantedCapabilities(requested, for: plugin.manifest.id)
+                        try await store.setEnabled(true, id: plugin.manifest.id)
+                        self.reloadPlugins()
+                    } catch {
+                        self.showImportError(error)
+                    }
+                }
+            })
+            self.present(alert, animated: true)
         }
         tableView.deselectRow(at: indexPath, animated: true)
+    }
+
+    private func permissionDescription(_ capability: S1lentGramPluginCapability) -> String {
+        switch capability {
+        case .readProfile:
+            return "Чтение профиля"
+        case .customizeAppearance:
+            return "Изменение оформления"
+        case .observeChatEvents:
+            return "События чатов"
+        case .addSettings:
+            return "Добавление настроек"
+        case .useDeviceMotion:
+            return "Датчики движения"
+        case .executePython:
+            return "Выполнение Python-кода"
+        }
     }
 
     public func tableView(_ tableView: UITableView, trailingSwipeActionsConfigurationForRowAt indexPath: IndexPath) -> UISwipeActionsConfiguration? {
@@ -219,7 +284,10 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         let plugin = self.plugins[indexPath.row]
         var content = cell.defaultContentConfiguration()
         content.text = plugin.manifest.name
-        content.secondaryText = "\(plugin.manifest.version) • \(plugin.manifest.author)"
+        let requested = plugin.manifest.requestedCapabilities.map(\.rawValue).sorted()
+        let capabilitySummary = requested.isEmpty ? "Без дополнительных разрешений" : "Запрос: " + requested.joined(separator: ", ")
+        content.secondaryText = "\(plugin.manifest.version) • \(plugin.manifest.author)\n\(capabilitySummary)"
+        content.secondaryTextProperties.numberOfLines = 2
         cell.contentConfiguration = content
         cell.accessoryType = plugin.isEnabled ? .checkmark : .none
         return cell
