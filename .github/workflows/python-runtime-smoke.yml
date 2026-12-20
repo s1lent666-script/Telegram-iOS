@@ -280,6 +280,20 @@ jobs:
               hook_result = dispatch_send_message(0, params)
               if params.message != "Hi, Alice!" or hook_result.strategy.value != "modify":
                   raise SystemExit("Exteragram outgoing-message hook dispatcher compatibility check failed")
+              account_probe_source = """
+          from base_plugin import BasePlugin, HookResult, HookStrategy
+          class OutgoingAccountProbe(BasePlugin):
+              def on_plugin_load(self):
+                  self.add_on_send_message_hook()
+              def on_send_message_hook(self, account, params):
+                  self.last_account = account
+                  return HookResult(strategy=HookStrategy.DEFAULT)
+          """
+              load_plugin("outgoing_account_probe", account_probe_source, ("python.execute",))
+              dispatch_send_message(42, SimpleNamespace(message="account check"))
+              if _loaded["outgoing_account_probe"][1].last_account != 42:
+                  raise SystemExit("Outgoing-message hook did not receive the real account ID")
+              unload_plugin("outgoing_account_probe")
 
               update_probe_source = """
           from base_plugin import BasePlugin, HookResult, HookStrategy
@@ -792,6 +806,17 @@ jobs:
                   check=True,
               )
               subprocess.run([str(plugin_store_binary)], check=True)
+
+              # Guard the Swift integration against reintroducing a zero account placeholder.
+              app_delegate_source = Path("submodules/TelegramUI/Sources/AppDelegate.swift").read_text(encoding="utf-8")
+              chat_controller_source = Path("submodules/TelegramUI/Sources/ChatController.swift").read_text(encoding="utf-8")
+              network_source = Path("submodules/TelegramCore/Sources/Network/Network.swift").read_text(encoding="utf-8")
+              if "dispatchPreRequest(account: 0" in app_delegate_source or "dispatchPostRequest(account: 0" in app_delegate_source:
+                  raise SystemExit("Request hooks still use a placeholder account ID")
+              if "dispatchOutgoingMessage(account: 0" in chat_controller_source:
+                  raise SystemExit("Outgoing-message hooks still use a placeholder account ID")
+              if "NetworkRequestGate(accountId: accountId)" not in network_source:
+                  raise SystemExit("Network request gate is not initialized with its owning account ID")
 
               # Parse edited app integration points without building the app or IPA.
               subprocess.run(
