@@ -215,7 +215,7 @@ jobs:
                   dispatch_pre_request, dispatch_post_request,
                   dispatch_update, dispatch_updates, dispatch_app_event,
                   describe_plugin_settings, update_plugin_setting,
-                  describe_registered_menu_items, _loaded
+                  describe_registered_menu_items, make_native_update, _loaded
               )
               from base_plugin import BasePlugin, HookResult, HookStrategy
               from s1lentgram_dependencies import (
@@ -285,11 +285,19 @@ jobs:
                   return HookResult(strategy=HookStrategy.MODIFY, updates=updates)
           """
               update_probe = load_plugin("update_probe", update_probe_source, ("python.execute",))
-              update_value = SimpleNamespace()
+              update_value = make_native_update(
+                  "updateNewMessage",
+                  '{"message":{"id":42,"text":"hello"},"pts":9}'
+              )
               update_result = dispatch_update("updateNewMessage", 0, update_value)
               if not update_value.seen_by_plugin or update_result.strategy is not HookStrategy.MODIFY:
                   raise SystemExit("Dedicated Telegram update hook dispatch failed")
-              updates_value = SimpleNamespace()
+              if update_value.payload.message.id != 42 or update_value.payload.message.text != "hello":
+                  raise SystemExit("Native Telegram update JSON was not decoded into plugin attributes")
+              updates_value = make_native_update(
+                  "Updates",
+                  '{"updates":[{"id":1},{"id":2}],"seq":4}'
+              )
               updates_result = dispatch_updates("Updates", 0, updates_value)
               if not updates_value.seen_by_plugin or updates_result.strategy is not HookStrategy.MODIFY:
                   raise SystemExit("Dedicated Telegram updates-container hook dispatch failed")
