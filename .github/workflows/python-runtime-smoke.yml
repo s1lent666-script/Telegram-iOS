@@ -9,6 +9,8 @@ on:
       - ".github/workflows/python-runtime-smoke.yml"
       - "third-party/python-apple-support/**"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginSDK.swift"
+      - "submodules/TelegramUI/Sources/ChatController.swift"
+      - "submodules/TelegramUI/Sources/AppDelegate.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginImporter.swift"
       - "submodules/SettingsUI/Tests/S1lentGramPluginTests.swift"
       - "examples/plugins/**"
@@ -277,6 +279,18 @@ jobs:
                   check=True,
               )
               print("S1lentGram core Swift sources passed iOS type-check.")
+
+              # Parse edited app integration points without building the app or IPA.
+              subprocess.run(
+                  [
+                      "xcrun", "swiftc", "-frontend", "-parse",
+                      "-target", "arm64-apple-ios15.0",
+                      "-sdk", sdk,
+                      "submodules/TelegramUI/Sources/ChatController.swift",
+                      "submodules/TelegramUI/Sources/AppDelegate.swift",
+                  ],
+                  check=True,
+              )
               linked_library = root / "libPythonRuntimeSmoke.dylib"
               subprocess.run(
                   [
