@@ -583,17 +583,6 @@ public final class AccountStateManager {
                         name: "UpdateGroup",
                         payload: String(groupPayload.prefix(8192))
                     )
-                    for update in group.updates {
-                        let mirror = Mirror(reflecting: update)
-                        let updateName = mirror.children.first?.label
-                            ?? String(describing: update).split(separator: "(", maxSplits: 1).first.map(String.init)
-                            ?? "unknown"
-                        S1lentGramCorePluginHooks.receivedUpdate(
-                            account: pluginAccountId,
-                            name: updateName,
-                            payload: String(String(describing: update).prefix(8192))
-                        )
-                    }
                 }
                 #if os(macOS)
                 for result in audioFileTranscriptionsFromUpdates(groups.flatMap { $0.updates }) {
