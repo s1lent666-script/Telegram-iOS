@@ -292,6 +292,15 @@ jobs:
               install_plugin_requirements("empty_requirements_probe", "__requirements__ = []")
               release_plugin_requirements("empty_requirements_probe")
 
+              install_plugin_requirements(
+                  "six_dependency_probe",
+                  "__requirements__ = ['six>=1.16,<2']",
+              )
+              import six
+              if not six.__version__.startswith("1."):
+                  raise SystemExit("Real PyPI pure-Python dependency installation failed")
+              release_plugin_requirements("six_dependency_probe")
+
               with tempfile.TemporaryDirectory(prefix="s1lentgram-dependency-refs-") as directory:
                   old_data_root = os.environ.get("S1LENTGRAM_PLUGIN_DATA_ROOT")
                   data_root = Path(directory) / "PluginData"
