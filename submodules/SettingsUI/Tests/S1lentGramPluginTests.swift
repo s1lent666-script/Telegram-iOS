@@ -53,7 +53,7 @@ final class S1lentGramPluginTests: XCTestCase {
     }
 
     func testImporterSupportsLegacyMinimumVersionMetadata() throws {
-        let source = "__id__ = \"legacy_plugin\"\\n__name__ = \"Legacy\"\\n__min_version__ = \"12.0\""
+        let source = "__id__ = \"legacy_plugin\"\n__name__ = \"Legacy\"\n__min_version__ = \"12.0\""
         let manifest = try S1lentGramPluginImporter.parse(data: Data(source.utf8))
         XCTAssertEqual(manifest.appVersion, ">=12.0")
         XCTAssertEqual(manifest.requestedCapabilities, [.executePython])
