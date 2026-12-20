@@ -525,21 +525,46 @@ public final class S1lentGramAppearanceViewController: ViewController {
         } else {
             background = nil
         }
+
         let _ = accountManager.transaction { transaction -> Void in
             transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
                 let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
                 var accentColors = current.themeSpecificAccentColors
-                let references = [current.currentModeTheme.generalThemeReference, current.currentModeAutomaticThemeSwitchSetting.theme.generalThemeReference]
+                var chatWallpapers = current.themeSpecificChatWallpapers
+
+                // PresentationData looks up accent colors by the exact active theme index.
+                // Using generalThemeReference here would miss cloud and local theme selections.
+                let references = [
+                    current.currentModeTheme,
+                    current.currentModeAutomaticThemeSwitchSetting.theme
+                ]
+                var updatedIndices = Set<Int64>()
                 for reference in references {
-                    accentColors[reference.index] = PresentationThemeAccentColor(
+                    guard updatedIndices.insert(reference.index).inserted else {
+                        continue
+                    }
+
+                    let accent = PresentationThemeAccentColor(
                         index: -1,
                         baseColor: .custom,
                         accentColor: color,
                         bubbleColors: [bubbleColor],
                         wallpaper: background
                     )
+                    accentColors[reference.index] = accent
+
+                    // The chat wallpaper is resolved from themeSpecificChatWallpapers,
+                    // separately from the accent-color record.
+                    if let background {
+                        chatWallpapers[reference.index] = background
+                        chatWallpapers[coloredThemeIndex(reference: reference, accentColor: accent)] = background
+                    }
                 }
-                return EnginePreferencesEntry(current.withUpdatedThemeSpecificAccentColors(accentColors))
+
+                var updated = current
+                updated.themeSpecificAccentColors = accentColors
+                updated.themeSpecificChatWallpapers = chatWallpapers
+                return EnginePreferencesEntry(updated)
             })
         }.start()
     }
