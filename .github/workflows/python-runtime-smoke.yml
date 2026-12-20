@@ -482,6 +482,22 @@ jobs:
                   raise SystemExit("Plugin settings did not persist across unload/reload")
               if not unload_plugin("hello_world"):
                   raise SystemExit("Exteragram plugin second unload failed")
+
+              failed_load_source = """
+          from base_plugin import BasePlugin
+          class FailedLoadPlugin(BasePlugin):
+              def on_plugin_load(self):
+                  raise RuntimeError("expected load failure")
+          """
+              try:
+                  load_plugin("failed_load_probe", failed_load_source, ("python.execute",))
+                  raise SystemExit("Plugin activation error was not propagated")
+              except RuntimeError as error:
+                  if str(error) != "expected load failure":
+                      raise
+              if "failed_load_probe" in _loaded or "s1lentgram_plugin_failed_load_probe" in __import__("sys").modules:
+                  raise SystemExit("Failed plugin activation left stale runtime state")
+
               try:
                   PluginContext("sample.denied", frozenset()).require_permission("python.execute")
               except PluginPermissionError:
