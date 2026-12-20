@@ -57,7 +57,10 @@ def unload_plugin(plugin_id):
     module, instance = loaded
     try:
         if instance is not None:
-            instance.on_plugin_unload()
+            try:
+                instance.on_plugin_unload()
+            except Exception:
+                instance.logger.exception("Plugin unload callback failed")
     finally:
         sys.modules.pop("s1lentgram_plugin_" + plugin_id, None)
     return True
