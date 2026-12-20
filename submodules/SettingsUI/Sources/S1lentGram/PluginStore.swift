@@ -67,7 +67,7 @@ public actor S1lentGramPluginStore {
         guard data.count <= S1lentGramPluginImporter.maximumFileSize else {
             throw StoreError.sourceTooLarge
         }
-        guard let source = String(data: data, encoding: .utf8), !source.contains("\\u{0}") else {
+        guard let source = String(data: data, encoding: .utf8), !source.contains("\u{0}") else {
             throw StoreError.sourceUnavailable
         }
         return source
