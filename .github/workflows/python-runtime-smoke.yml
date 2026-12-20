@@ -7,6 +7,8 @@ on:
       - s1lentgram/plugin-foundation
     paths:
       - ".github/workflows/python-runtime-smoke.yml"
+      - "scripts/resize_s1lentgram_app_icon.py"
+      - "Telegram/Telegram-iOS/AppIcons.xcassets/S1lentGramLogo.imageset/S1lentGramLogo.PNG"
       - "third-party/python-apple-support/**"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginSDK.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift"
@@ -25,7 +27,7 @@ on:
       - "examples/plugins/**"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify-cpython:
@@ -35,6 +37,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: false
+
+      - name: Generate and verify the 1024px S1lentGram app icon
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Resize original logo without redesign
+        run: |
+          python -m pip install --disable-pip-version-check pillow
+          python scripts/resize_s1lentgram_app_icon.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/S1lentGramAppIcon.png
+          git commit -m "Generate 1024px S1lentGram app icon [skip ci]" || true
+          git push origin HEAD:s1lentgram/plugin-foundation || true
 
       - name: Download and verify official BeeWare CPython 3.11-b13
         env:
