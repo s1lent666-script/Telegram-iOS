@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Create the exact-size S1lentGram iOS app icon from the original logo."""
+# Trigger the icon-preparation workflow and keep the transformation reproducible.
 from pathlib import Path
 from PIL import Image
 
