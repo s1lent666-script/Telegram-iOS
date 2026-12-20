@@ -5,7 +5,10 @@ are deliberately not emulated; host integrations are added by the iOS adapter.
 """
 from dataclasses import dataclass
 from enum import Enum
+import json
 import logging
+import os
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 
@@ -65,13 +68,49 @@ class BasePlugin:
     """Common lifecycle/settings/hook registration contract used by exteraGram."""
 
     def __init__(self):
-        self._plugin_id = str(getattr(self, "__plugin_id__", self.__class__.__name__))
+        self._plugin_id = str(getattr(self.__class__, "__plugin_id__", self.__class__.__name__))
         self._plugin_name = self.__class__.__name__
         self.logger = _PluginLogger(self._plugin_id)
-        self._settings: Dict[str, Any] = {}
+        self._settings: Dict[str, Any] = self._load_settings()
         self._hooks = set()
         self._menu_items = {}
         self._next_menu_id = 1
+
+    def _settings_file(self) -> Path:
+        allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        if not self._plugin_id or len(self._plugin_id) > 80 or any(c not in allowed for c in self._plugin_id):
+            raise ValueError("Invalid plugin identifier for settings storage")
+        configured_root = os.environ.get("S1LENTGRAM_PLUGIN_DATA_ROOT")
+        if configured_root:
+            root = Path(configured_root)
+        else:
+            root = Path.home() / "Library" / "Application Support" / "S1lentGram" / "PluginData"
+        return root / self._plugin_id / "settings.json"
+
+    def _load_settings(self) -> Dict[str, Any]:
+        path = self._settings_file()
+        try:
+            with path.open("r", encoding="utf-8") as handle:
+                value = json.load(handle)
+            if not isinstance(value, dict):
+                self.logger.warning("Ignoring malformed plugin settings: expected an object")
+                return {}
+            return value
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError, TypeError) as error:
+            self.logger.warning("Unable to load plugin settings: %s", error)
+            return {}
+
+    def _save_settings(self) -> None:
+        path = self._settings_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".json.tmp")
+        with temporary.open("w", encoding="utf-8") as handle:
+            json.dump(self._settings, handle, ensure_ascii=False, sort_keys=True)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(str(temporary), str(path))
 
     def getName(self) -> str:
         return str(self._plugin_name)
@@ -80,7 +119,21 @@ class BasePlugin:
         return self._settings.get(key, default)
 
     def set_setting(self, key: str, value, reload_settings: bool = False):
+        if not isinstance(key, str) or not key:
+            raise ValueError("Setting keys must be non-empty strings")
+        # Validate serializability before mutating the in-memory state.
+        json.dumps(value, ensure_ascii=False)
+        previous = self._settings.get(key, None)
+        existed = key in self._settings
         self._settings[key] = value
+        try:
+            self._save_settings()
+        except Exception:
+            if existed:
+                self._settings[key] = previous
+            else:
+                self._settings.pop(key, None)
+            raise
         return value
 
     def export_settings(self) -> Dict[str, Any]:
@@ -89,7 +142,16 @@ class BasePlugin:
     def import_settings(self, settings: Dict[str, Any], reload_settings: bool = True):
         if not isinstance(settings, dict):
             raise TypeError("settings must be a dictionary")
-        self._settings.update(settings)
+        updated = dict(self._settings)
+        updated.update(settings)
+        json.dumps(updated, ensure_ascii=False)
+        previous = self._settings
+        self._settings = updated
+        try:
+            self._save_settings()
+        except Exception:
+            self._settings = previous
+            raise
 
     def add_hook(self, name: str, match_substring: bool = False, priority: int = 0):
         self._hooks.add(("request", name, bool(match_substring), int(priority)))
