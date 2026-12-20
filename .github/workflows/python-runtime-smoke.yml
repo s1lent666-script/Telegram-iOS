@@ -745,7 +745,7 @@ jobs:
               plugin_store_smoke = root / "S1lentGramPluginStoreSmoke.swift"
               plugin_store_smoke.write_text(
                   r'''import Foundation
-          enum S1lentGramPluginCapability: String, Codable, Hashable {
+          public enum S1lentGramPluginCapability: String, Codable, Hashable {
               case executePython = "python.execute"
               case clipboardWrite = "clipboard.write"
           }
