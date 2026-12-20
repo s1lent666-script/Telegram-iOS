@@ -423,7 +423,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
             transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
                 let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
                 var accentColors = current.themeSpecificAccentColors
-                let references = [current.currentModeTheme, current.currentModeAutomaticThemeSwitchSetting.theme]
+                let references = [current.currentModeTheme.generalThemeReference, current.currentModeAutomaticThemeSwitchSetting.theme.generalThemeReference]
                 for reference in references {
                     accentColors[reference.index] = PresentationThemeAccentColor(
                         index: -1,
