@@ -527,6 +527,39 @@ public actor S1lentGramPythonRuntime {
         #endif
     }
 
+    /// Lists commands from every loaded plugin for a native Telegram menu surface.
+    public static func registeredMenuDescriptors(menuType: String) -> [[String: Any]] {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else { return [] }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let encodedType = Data(menuType.utf8).base64EncodedString()
+        let script = """
+        import base64 as _b64
+        import json as _json
+        import s1lentgram_runtime as _runtime
+        _native_menu_type = _b64.b64decode('\(encodedType)').decode('utf-8')
+        _native_menu_json = _json.dumps(
+            _runtime.describe_registered_menu_items(_native_menu_type),
+            ensure_ascii=False,
+        )
+        """
+        let status = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        guard status == 0,
+              let module = "__main__".withCString({ PyImport_AddModule($0) }),
+              let globals = PyModule_GetDict(module),
+              let value = "_native_menu_json".withCString({ PyDict_GetItemString(globals, $0) }),
+              let pointer = PyUnicode_AsUTF8(value),
+              let data = String(cString: pointer).data(using: .utf8),
+              let descriptors = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            return []
+        }
+        return descriptors
+        #else
+        return []
+        #endif
+    }
+
     /// Invokes one Python menu action and returns an optional text result.
     public static func invokePluginMenuItem(pluginID: String, itemID: String) throws -> String? {
         #if canImport(Python)
