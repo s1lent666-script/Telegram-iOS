@@ -82,15 +82,18 @@ jobs:
           OUTPUT_PATH="build/artifacts"
           rm -rf "$OUTPUT_PATH"
           mkdir -p "$OUTPUT_PATH"
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa; do
-            cp "$f" $OUTPUT_PATH/
-          done
+          # Bazel exposes the built outputs through bazel-bin. The previous
+          # bazel-out/applebin_ios glob did not match this repository's ios_arm64 output.
+          IPA_PATH="bazel-bin/Telegram/Telegram.ipa"
+          test -f "$IPA_PATH"
+          cp "$IPA_PATH" "$OUTPUT_PATH/Telegram.ipa"
 
-          # collect dsym
+          # collect dSYMs from the same canonical Bazel output tree
           mkdir -p build/DSYMs
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/*.dSYM; do
+          find bazel-bin/Telegram -maxdepth 1 -name '*.dSYM' -print0 | while IFS= read -r -d '' f; do
             cp -R "$f" build/DSYMs/
           done
+          test "$(find build/DSYMs -maxdepth 1 -name '*.dSYM' | wc -l | tr -d ' ')" -gt 0
           zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
 
       - name: Create Release
