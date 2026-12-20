@@ -50,7 +50,10 @@ def _canonical(name: str) -> str:
 def _version_key(value: str):
     # Deterministic numeric/alphanumeric ordering sufficient for common PyPI releases.
     parts = re.findall(r"\d+|[A-Za-z]+", str(value).lower())
-    return tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts)
+    key = [(0, int(part)) if part.isdigit() else (1, part) for part in parts]
+    if not any(not part.isdigit() for part in parts):
+        key.append((2, "final"))
+    return tuple(key)
 
 
 def _satisfies(version: str, specifiers) -> bool:
@@ -58,9 +61,9 @@ def _satisfies(version: str, specifiers) -> bool:
         if operator == "===":
             valid = version == wanted
         elif operator == "==":
-            valid = version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1]))
+            valid = version == wanted or (wanted.endswith(".*") and (version == wanted[:-2] or version.startswith(wanted[:-1])))
         elif operator == "!=":
-            valid = not (version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1])))
+            valid = not (version == wanted or (wanted.endswith(".*") and (version == wanted[:-2] or version.startswith(wanted[:-1]))))
         elif operator == ">=": valid = _version_key(version) >= _version_key(wanted)
         elif operator == "<=": valid = _version_key(version) <= _version_key(wanted)
         elif operator == ">": valid = _version_key(version) > _version_key(wanted)
@@ -102,11 +105,14 @@ def _marker_applies(requirement: str) -> bool:
         r"(python_version|sys_platform|platform_system)\s*(==|!=|<=|>=|<|>)\s*['\"]([^'\"]+)['\"]",
         marker,
     )
+    if "extra" in marker:
+        return False
     if not match:
         raise DependencyError("Unsupported dependency environment marker: " + marker)
     key, operator, expected = match.groups()
     if key == "python_version":
         actual = ".".join(sys.version.split()[0].split(".")[:2])
+        expected = ".".join(expected.split(".")[:2])
     elif key == "sys_platform":
         actual = sys.platform
     else:
@@ -211,8 +217,14 @@ def _safe_extract_wheel(data: bytes, destination: Path):
             members = archive.infolist()
             if len(members) > _MAX_FILES:
                 raise DependencyError("Wheel contains too many files")
+            if sum(member.file_size for member in members) > 64 * 1024 * 1024:
+                raise DependencyError("Wheel expands beyond the uncompressed size limit")
+            seen_names = set()
             for member in members:
                 raw = member.filename
+                if raw in seen_names:
+                    raise DependencyError("Wheel contains duplicate file paths")
+                seen_names.add(raw)
                 path = PurePosixPath(raw)
                 if path.is_absolute() or ".." in path.parts or "\\" in raw:
                     raise DependencyError("Unsafe path inside wheel")
@@ -284,8 +296,18 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
         metadata_version = package_metadata.get("Version", "")
         if metadata_name != name or metadata_version != version:
             raise DependencyError("Wheel metadata does not match the PyPI release")
+        python_requirement = package_metadata.get("Requires-Python")
+        if python_requirement:
+            python_specifiers = []
+            for raw in python_requirement.split(","):
+                spec = _SPEC_RE.fullmatch(raw.strip())
+                if not spec:
+                    raise DependencyError("Unsupported Requires-Python constraint: " + python_requirement)
+                python_specifiers.append((spec.group(1), spec.group(2)))
+            if not _satisfies(".".join(sys.version.split()[0].split(".")[:3]), python_specifiers):
+                raise DependencyError("Package requires Python " + python_requirement)
         requires = list(package_metadata.get_all("Requires-Dist", []))
-        # Marked dependencies are not silently guessed; install only unconditional ones.
+        # Marked dependencies are evaluated against this iOS Python runtime.
         unconditional = []
         for dependency in requires:
             if _marker_applies(dependency):
