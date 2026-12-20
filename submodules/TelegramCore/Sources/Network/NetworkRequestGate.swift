@@ -147,7 +147,7 @@ final class NetworkRequestGate {
             progress: request.progress,
             completed: { [weak self] result in
                 if entry.claim().claimed {
-                    if case let .failure(failure) = result, let requestName {
+                    if case let .failure(failure) = result, let requestName, let self {
                         _ = S1lentGramCorePluginHooks.afterRequest(
                             account: self.accountId,
                             name: requestName,
