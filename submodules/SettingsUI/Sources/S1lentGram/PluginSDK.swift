@@ -15,6 +15,10 @@ public enum S1lentGramPluginCapability: String, CaseIterable, Codable, Hashable,
     case clipboardWrite = "clipboard.write"
     case openExternalURL = "url.open"
     case deviceHaptics = "device.haptics"
+    case deviceInfoRead = "device.info"
+    case systemDialog = "system.dialog"
+    case notificationsPost = "notifications.post"
+    case sharePresent = "share.present"
 }
 
 /// Stable metadata for a plugin implementation compiled into the application.
