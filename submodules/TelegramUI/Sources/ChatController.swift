@@ -9264,7 +9264,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                       !text.isEmpty else {
                     continue
                 }
-                let hookResult = S1lentGramPythonRuntime.dispatchOutgoingMessage(account: 0, message: text)
+                let hookResult = S1lentGramPythonRuntime.dispatchOutgoingMessage(account: self.context.account.id.int64, message: text)
                 if hookResult.cancelled {
                     return
                 }
