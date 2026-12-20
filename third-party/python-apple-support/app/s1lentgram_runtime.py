@@ -229,3 +229,96 @@ def registered_menu_items(menu_type=None):
                 items.append((plugin_id, item_id, item))
     items.sort(key=lambda entry: (-int(entry[2].priority), entry[0], entry[1]))
     return tuple(items)
+
+
+def describe_plugin_settings(plugin_id):
+    """Return JSON-safe iOS-renderable descriptors for a loaded plugin."""
+    loaded = _loaded.get(plugin_id)
+    if loaded is None or loaded[1] is None:
+        return []
+    from ui.settings import Header, Divider, Switch, Selector, Input, EditText, Text, Custom
+
+    descriptors = []
+    for item in loaded[1].create_settings() or []:
+        if isinstance(item, Header):
+            descriptors.append({"type": "header", "text": str(item.text)})
+        elif isinstance(item, Divider):
+            descriptors.append({"type": "divider", "text": str(item.text or "")})
+        elif isinstance(item, Switch):
+            value = loaded[1].get_setting(item.key, item.default)
+            descriptors.append({
+                "type": "switch", "key": str(item.key), "text": str(item.text),
+                "subtext": item.subtext, "value": bool(value),
+            })
+        elif isinstance(item, Selector):
+            items = [str(value) for value in (item.items or [])]
+            value = loaded[1].get_setting(item.key, item.default)
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                value = int(item.default)
+            if items:
+                value = min(max(value, 0), len(items) - 1)
+            else:
+                value = 0
+            descriptors.append({
+                "type": "selector", "key": str(item.key), "text": str(item.text),
+                "items": items, "value": value,
+            })
+        elif isinstance(item, Input):
+            value = loaded[1].get_setting(item.key, item.default)
+            descriptors.append({
+                "type": "input", "key": str(item.key), "text": str(item.text),
+                "subtext": item.subtext, "value": str(value),
+            })
+        elif isinstance(item, EditText):
+            value = loaded[1].get_setting(item.key, item.default)
+            descriptors.append({
+                "type": "edit_text", "key": str(item.key), "text": str(item.hint),
+                "value": str(value), "multiline": bool(item.multiline),
+                "max_length": item.max_length,
+            })
+        elif isinstance(item, Text):
+            descriptors.append({
+                "type": "text", "text": str(item.text), "subtext": item.subtext,
+                "accent": bool(item.accent), "red": bool(item.red),
+            })
+        elif isinstance(item, Custom):
+            descriptors.append({
+                "type": "unsupported", "text": "Custom Android UI is unavailable on iOS.",
+            })
+    return descriptors
+
+
+def update_plugin_setting(plugin_id, key, value):
+    """Persist a setting and notify its optional descriptor callback."""
+    loaded = _loaded.get(plugin_id)
+    if loaded is None or loaded[1] is None:
+        raise KeyError("Plugin is not loaded")
+    if not isinstance(key, str) or not key or len(key) > 160:
+        raise ValueError("Invalid plugin setting key")
+    import json
+    json.dumps(value, ensure_ascii=False)
+    instance = loaded[1]
+    descriptors = instance.create_settings() or []
+    descriptor = next((
+        item for item in descriptors
+        if getattr(item, "key", None) == key
+    ), None)
+    if descriptor is None:
+        raise KeyError("Setting is not declared by this plugin")
+    from ui.settings import Switch, Selector, Input, EditText
+    if isinstance(descriptor, Switch) and not isinstance(value, bool):
+        raise TypeError("Switch settings require a boolean value")
+    if isinstance(descriptor, Selector):
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise TypeError("Selector settings require an integer index")
+        if value < 0 or value >= len(descriptor.items):
+            raise ValueError("Selector index is out of range")
+    if isinstance(descriptor, (Input, EditText)) and not isinstance(value, str):
+        raise TypeError("Text settings require a string value")
+    instance.set_setting(key, value)
+    callback = getattr(descriptor, "on_change", None)
+    if callable(callback):
+        callback(value)
+    return value
