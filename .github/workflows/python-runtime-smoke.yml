@@ -447,7 +447,8 @@ jobs:
                       preset: .custom,
                       accent: accent,
                       outgoingBubble: S1lentGramRGBColor(red: 0.2, green: 0.3, blue: 0.8),
-                      chatBackground: S1lentGramRGBColor(red: 0.01, green: 0.02, blue: 0.04)
+                      chatBackground: S1lentGramRGBColor(red: 0.01, green: 0.02, blue: 0.04),
+                      chatBackgroundSecondary: S1lentGramRGBColor(red: 0.08, green: 0.03, blue: 0.12)
                   )
                   try store.save(appearance)
                   guard store.load() == appearance else {
