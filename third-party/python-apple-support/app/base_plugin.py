@@ -10,6 +10,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
+from s1lentgram_ios import IOSClient
 
 
 class HookStrategy(Enum):
@@ -219,9 +220,8 @@ class BasePlugin:
         return []
 
     def client(self, account=None):
-        raise NotImplementedError(
-            "The Exteragram Android client bridge is not available on iOS yet."
-        )
+        """Return the native iOS client facade for portable Exteragram-style plugins."""
+        return IOSClient(plugin=self, account=account)
 
     def _s1lentgram_registered_hooks(self):
         return tuple(sorted(self._hooks, key=lambda hook: hook[3], reverse=True))
