@@ -235,6 +235,8 @@ public actor S1lentGramPythonRuntime {
         case sourceTooLarge
         case permissionDenied
         case interpreterNotEmbedded
+        case pythonHomeNotFound
+        case applicationPathNotFound
         case incompatiblePythonVersion(String)
         case initializationFailed
         case executionFailed(Int32)
@@ -291,6 +293,17 @@ public actor S1lentGramPythonRuntime {
 
     #if canImport(Python)
     private func initializeInterpreter() throws {
+        // BeeWare's documented iOS layout keeps the Python home and app
+        // import directory as resources in the main application bundle.
+        guard let pythonHome = Bundle.main.path(forResource: "python", ofType: nil) else {
+            throw RuntimeError.pythonHomeNotFound
+        }
+        guard let applicationPath = Bundle.main.path(forResource: "app", ofType: nil) else {
+            throw RuntimeError.applicationPathNotFound
+        }
+        setenv("PYTHONHOME", pythonHome, 1)
+        setenv("PYTHONPATH", applicationPath, 1)
+
         if Py_IsInitialized() == 0 {
             Py_Initialize()
             guard Py_IsInitialized() != 0 else {
