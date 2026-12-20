@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import SwiftSignalKit
 import TelegramCore
+import SettingsUI
 import ChatCompanion
 import AsyncDisplayKit
 import Display
@@ -21,6 +22,40 @@ import PresentationDataUtils
 import ChatPresentationInterfaceState
 
 extension ChatControllerImpl {
+    private func performS1lentGramPluginMenuCommand(pluginID: String, itemID: String, title: String) {
+        do {
+            let result = try S1lentGramPythonRuntime.invokePluginMenuItem(pluginID: pluginID, itemID: itemID)
+            if let result, let data = result.data(using: .utf8),
+               let value = try? JSONSerialization.jsonObject(with: data),
+               let action = value as? [String: Any],
+               action["__s1lentgram_native_action__"] is String {
+                guard let permissionStore = try? S1lentGramPluginPermissionStore() else { return }
+                S1lentGramNativeActionExecutor.execute(
+                    action,
+                    pluginID: pluginID,
+                    permissionStore: permissionStore,
+                    presenter: self,
+                    fallbackTitle: title
+                )
+                return
+            }
+            let displayText: String
+            if let result, let data = result.data(using: .utf8),
+               let value = try? JSONSerialization.jsonObject(with: data) {
+                displayText = (value as? String) ?? String(describing: value)
+            } else {
+                displayText = result ?? "Команда выполнена."
+            }
+            let alert = UIAlertController(title: title, message: displayText, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "ОК", style: .default))
+            self.present(alert, animated: true)
+        } catch {
+            let alert = UIAlertController(title: "Ошибка команды плагина", message: String(describing: error), preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "ОК", style: .default))
+            self.present(alert, animated: true)
+        }
+    }
+
     func openMessageContextMenu(message: EngineMessage, selectAll: Bool, node: ASDisplayNode, frame: CGRect, anyRecognizer: UIGestureRecognizer?, location: CGPoint?) -> Void {
         if self.presentationInterfaceState.interfaceState.selectionState != nil {
             return
@@ -126,6 +161,31 @@ extension ChatControllerImpl {
                     actions.tip = tip
                 }
                 
+                if case let .list(existingItems) = actions.content {
+                    var menuItems = existingItems
+                    let pluginCommands = S1lentGramPythonRuntime.registeredMenuDescriptors(menuType: "message_context_menu")
+                    for command in pluginCommands {
+                        guard let pluginID = command["plugin_id"] as? String,
+                              let itemID = command["item_id"] as? String else {
+                            continue
+                        }
+                        let title = command["text"] as? String ?? "Команда плагина"
+                        let subtitle = command["subtext"] as? String ?? ""
+                        let displayTitle = subtitle.isEmpty ? title : "\(title) — \(subtitle)"
+                        menuItems.append(.action(ContextMenuActionItem(text: displayTitle, icon: { _ in
+                            return nil
+                        }, action: { [weak self] _, dismiss in
+                            dismiss(.dismissWithoutContent)
+                            self?.performS1lentGramPluginMenuCommand(
+                                pluginID: pluginID,
+                                itemID: itemID,
+                                title: title
+                            )
+                        })))
+                    }
+                    actions.content = .list(menuItems)
+                }
+
                 actions.context = self.context
                 actions.animationCache = self.controllerInteraction?.presentationContext.animationCache
                                                          
