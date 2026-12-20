@@ -1,11 +1,15 @@
 import UIKit
 import Display
+import TelegramCore
+import TelegramUIPreferences
+import AccountContext
 
 /// S1lentGram color editor. The selected accent is persisted locally and
 /// applied to UIKit window tinting; Telegram-owned PresentationTheme colors
 /// remain controlled by Telegram's theme engine.
 @MainActor
 public final class S1lentGramAppearanceViewController: ViewController {
+    private let context: AccountContext
     private let store = S1lentGramAppearanceStore()
     private var appearance = S1lentGramAppearance.defaultValue
     private let previewCard = UIView()
@@ -17,7 +21,8 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private let colorValueLabel = UILabel()
     private let statusLabel = UILabel()
 
-    public init() {
+    public init(context: AccountContext) {
+        self.context = context
         super.init(navigationBarPresentationData: nil)
         self.title = "Оформление S1lentGram"
     }
@@ -231,11 +236,53 @@ public final class S1lentGramAppearanceViewController: ViewController {
         )
     }
 
+    private func argb(_ color: S1lentGramRGBColor) -> UInt32 {
+        let red = UInt32((color.red * 255.0).rounded())
+        let green = UInt32((color.green * 255.0).rounded())
+        let blue = UInt32((color.blue * 255.0).rounded())
+        return 0xff000000 | (red << 16) | (green << 8) | blue
+    }
+
+    private func applyTelegramTheme() {
+        let accountManager = self.context.sharedContext.accountManager
+        let color = self.argb(self.appearance.accent)
+        let _ = accountManager.transaction { transaction -> Void in
+            transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
+                let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
+                var accentColors = current.themeSpecificAccentColors
+                let references = [current.theme.generalThemeReference, current.automaticThemeSwitchSetting.theme.generalThemeReference]
+                for reference in references {
+                    accentColors[reference.index] = PresentationThemeAccentColor(
+                        index: -1,
+                        baseColor: .custom,
+                        accentColor: color,
+                        bubbleColors: [color]
+                    )
+                }
+                return EnginePreferencesEntry(current.withUpdatedThemeSpecificAccentColors(accentColors))
+            })
+        }.start()
+    }
+
+    private func resetTelegramTheme() {
+        let accountManager = self.context.sharedContext.accountManager
+        let _ = accountManager.transaction { transaction -> Void in
+            transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
+                let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
+                var accentColors = current.themeSpecificAccentColors
+                accentColors.removeValue(forKey: current.theme.generalThemeReference.index)
+                accentColors.removeValue(forKey: current.automaticThemeSwitchSetting.theme.generalThemeReference.index)
+                return EnginePreferencesEntry(current.withUpdatedThemeSpecificAccentColors(accentColors))
+            })
+        }.start()
+    }
+
     @objc private func saveTapped() {
         do {
             try self.store.save(self.appearance)
+            self.applyTelegramTheme()
             S1lentGramAppearanceApplier.apply(self.appearance)
-            self.statusLabel.text = "Цвет сохранён и применён к системным элементам S1lentGram."
+            self.statusLabel.text = "Акцент и цвет исходящих сообщений применены к теме Telegram."
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         } catch {
             self.statusLabel.text = "Не удалось сохранить цвет: \(error.localizedDescription)"
@@ -247,8 +294,9 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.appearance = .defaultValue
         self.syncSliders()
         self.updatePreview()
+        self.resetTelegramTheme()
         S1lentGramAppearanceApplier.apply(self.appearance)
-        self.statusLabel.text = "Возвращена стандартная красная тема."
+        self.statusLabel.text = "Удалён пользовательский акцент. Возвращена стандартная тема Telegram."
     }
 }
 
