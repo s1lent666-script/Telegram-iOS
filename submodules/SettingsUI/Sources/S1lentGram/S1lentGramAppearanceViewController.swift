@@ -397,7 +397,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         let accountManager = self.context.sharedContext.accountManager
         let color = self.argb(self.appearance.accent)
         let bubbleColor = self.argb(self.appearance.outgoingBubble ?? self.appearance.accent)
-        let background = self.appearance.chatBackground.map { TelegramWallpaper.color(Int32(bitPattern: self.argb($0))) }
+        let background = self.appearance.chatBackground.map { TelegramWallpaper.color(self.argb($0)) }
         let _ = accountManager.transaction { transaction -> Void in
             transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
                 let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
