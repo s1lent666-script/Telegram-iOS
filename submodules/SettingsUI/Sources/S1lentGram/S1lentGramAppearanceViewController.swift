@@ -258,6 +258,13 @@ public final class S1lentGramAppearanceViewController: ViewController {
         solidBackground.addTarget(self, action: #selector(self.solidBackgroundTapped), for: .touchUpInside)
         content.addArrangedSubview(solidBackground)
 
+        let resetBackground = UIButton(type: .system)
+        resetBackground.setTitle("Вернуть стандартный фон Telegram", for: .normal)
+        resetBackground.setTitleColor(self.appearance.uiAccentColor, for: .normal)
+        resetBackground.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        resetBackground.addTarget(self, action: #selector(self.resetBackgroundTapped), for: .touchUpInside)
+        content.addArrangedSubview(resetBackground)
+
         let save = UIButton(type: .system)
         save.setTitle("Сохранить оформление", for: .normal)
         save.setTitleColor(.white, for: .normal)
@@ -493,10 +500,10 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.previewGradient.frame = self.previewCard.bounds
     }
 
-    private func persistAndApply() {
+    private func persistAndApply(clearChatBackground: Bool = false) {
         do {
             try self.store.save(self.appearance)
-            self.applyTelegramTheme()
+            self.applyTelegramTheme(clearChatBackground: clearChatBackground)
             S1lentGramAppearanceApplier.apply(self.appearance)
         } catch {
             self.statusLabel.text = "Не удалось сохранить цвет: \(error.localizedDescription)"
@@ -510,7 +517,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         return (red << 16) | (green << 8) | blue
     }
 
-    private func applyTelegramTheme() {
+    private func applyTelegramTheme(clearChatBackground: Bool = false) {
         let accountManager = self.context.sharedContext.accountManager
         let color = self.argb(self.appearance.accent)
         let bubbleColor = self.argb(self.appearance.outgoingBubble ?? self.appearance.accent)
@@ -544,6 +551,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
                         continue
                     }
 
+                    let previousAccent = accentColors[reference.index]
                     let accent = PresentationThemeAccentColor(
                         index: -1,
                         baseColor: .custom,
@@ -553,11 +561,16 @@ public final class S1lentGramAppearanceViewController: ViewController {
                     )
                     accentColors[reference.index] = accent
 
-                    // The chat wallpaper is resolved from themeSpecificChatWallpapers,
-                    // separately from the accent-color record.
+                    // Chat wallpaper is resolved separately from the accent-color record.
                     if let background {
                         chatWallpapers[reference.index] = background
                         chatWallpapers[coloredThemeIndex(reference: reference, accentColor: accent)] = background
+                    } else if clearChatBackground {
+                        chatWallpapers.removeValue(forKey: reference.index)
+                        if let previousAccent {
+                            chatWallpapers.removeValue(forKey: coloredThemeIndex(reference: reference, accentColor: previousAccent))
+                        }
+                        chatWallpapers.removeValue(forKey: coloredThemeIndex(reference: reference, accentColor: accent))
                     }
                 }
 
@@ -630,12 +643,21 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.navigationController?.pushViewController(themeSettingsController(context: self.context), animated: true)
     }
 
+    @objc private func resetBackgroundTapped() {
+        self.appearance.chatBackground = nil
+        self.appearance.chatBackgroundSecondary = nil
+        self.syncSliders()
+        self.updatePreview()
+        self.persistAndApply(clearChatBackground: true)
+        self.statusLabel.text = "Возвращён стандартный фон выбранной темы Telegram."
+    }
+
     @objc private func resetTapped() {
         self.appearance = .defaultValue
         self.syncSliders()
         self.updatePreview()
-        self.persistAndApply()
-        self.statusLabel.text = "Возвращена стандартная красная тема S1lentGram."
+        self.persistAndApply(clearChatBackground: true)
+        self.statusLabel.text = "Возвращена стандартная красная тема S1lentGram и фон Telegram."
     }
 }
 
