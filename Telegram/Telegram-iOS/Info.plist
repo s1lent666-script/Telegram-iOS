@@ -362,6 +362,29 @@
 			</array>
 		</dict>
 	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+				<string>public.text</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>S1lentGram Python Plugin</string>
+			<key>UTTypeIdentifier</key>
+			<string>org.s1lentgram.plugin</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>plugin</string>
+				</array>
+				<key>public.mime-type</key>
+				<string>text/x-python</string>
+			</dict>
+		</dict>
+	</array>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
 		<dict>
@@ -383,26 +406,6 @@
 				<array>
 					<string>tgios-theme</string>
 				</array>
-			</dict>
-		</dict>
-		<dict>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.data</string>
-				<string>public.text</string>
-			</array>
-			<key>UTTypeDescription</key>
-			<string>S1lentGram Python Plugin</string>
-			<key>UTTypeIdentifier</key>
-			<string>org.s1lentgram.plugin</string>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>plugin</string>
-				</array>
-				<key>public.mime-type</key>
-				<string>text/x-python</string>
 			</dict>
 		</dict>
 	</array>
