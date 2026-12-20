@@ -101,7 +101,7 @@ extension ChatControllerImpl {
                 var actions = actions
                 switch actions.content {
                 case let .list(itemList):
-                    if itemList.isEmpty {
+                    if itemList.isEmpty && S1lentGramPythonRuntime.registeredMenuDescriptors(menuType: "message_context_menu").isEmpty {
                         return
                     }
                 case .custom, .twoLists:
