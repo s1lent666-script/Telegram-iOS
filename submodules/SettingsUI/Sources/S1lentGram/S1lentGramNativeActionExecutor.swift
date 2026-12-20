@@ -71,16 +71,7 @@ public enum S1lentGramNativeActionExecutor {
                     guard let title = action["title"] as? String,
                           let body = action["body"] as? String else { throw NativeActionError.invalidPayload }
                     let center = UNUserNotificationCenter.current()
-                    let settings = await center.notificationSettings()
-                    let authorized: Bool
-                    switch settings.authorizationStatus {
-                    case .authorized, .provisional, .ephemeral:
-                        authorized = true
-                    case .notDetermined:
-                        authorized = try await center.requestAuthorization(options: [.alert, .sound, .badge])
-                    default:
-                        authorized = false
-                    }
+                    let authorized = try await Self.ensureNotificationAuthorization(center)
                     guard authorized else {
                         throw NSError(
                             domain: "S1lentGramNativeAPI",
@@ -98,12 +89,46 @@ public enum S1lentGramNativeActionExecutor {
                         content: content,
                         trigger: nil
                     )
-                    try await center.add(request)
+                    try await Self.addNotificationRequest(request, to: center)
                 default:
                     throw NativeActionError.unsupportedAction(name)
                 }
             } catch {
                 Self.showMessage(String(describing: error), on: presenter, title: "Ошибка команды плагина")
+            }
+        }
+    }
+
+    private static func ensureNotificationAuthorization(_ center: UNUserNotificationCenter) async throws -> Bool {
+        let settings: UNNotificationSettings = await withCheckedContinuation { continuation in
+            center.getNotificationSettings { continuation.resume(returning: $0) }
+        }
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            return true
+        case .notDetermined:
+            return try await withCheckedThrowingContinuation { continuation in
+                center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+                    if let error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume(returning: granted)
+                    }
+                }
+            }
+        default:
+            return false
+        }
+    }
+
+    private static func addNotificationRequest(_ request: UNNotificationRequest, to center: UNUserNotificationCenter) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            center.add(request) { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume()
+                }
             }
         }
     }
