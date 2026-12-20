@@ -5,6 +5,10 @@ concurrency:
   group: s1lentgram-ios-${{ github.ref }}
   cancel-in-progress: false
 
+# The workflow creates a GitHub Release and uploads the IPA as a release asset.
+permissions:
+  contents: write
+
 on:
   # Manual runs remain available; changing this workflow on the project branch starts a build.
   workflow_dispatch:
