@@ -47,6 +47,10 @@ def _canonical(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+def _is_prerelease(value: str) -> bool:
+    return bool(re.search(r"(?:a|b|rc|alpha|beta|pre|preview)\\d*", value, re.IGNORECASE))
+
+
 def _version_key(value: str):
     # Deterministic numeric/alphanumeric ordering sufficient for common PyPI releases.
     parts = re.findall(r"\d+|[A-Za-z]+", str(value).lower())
@@ -278,11 +282,12 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
 
         metadata = _pypi_json(name)
         releases = metadata.get("releases", {})
-        choices = sorted(
-            (version for version, files in releases.items() if _wheel_for_release(files) and _satisfies(version, specifiers)),
-            key=_version_key,
-            reverse=True,
-        )
+        matching = [
+            version for version, files in releases.items()
+            if _wheel_for_release(files) and _satisfies(version, specifiers)
+        ]
+        stable = [version for version in matching if not _is_prerelease(version)]
+        choices = sorted(stable or matching, key=_version_key, reverse=True)
         if not choices:
             raise DependencyError("No compatible pure-Python wheel for " + name + " " + ",".join(op + ver for op, ver in specifiers))
         version = choices[0]
@@ -319,14 +324,20 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
         installed_files = _safe_extract_wheel(wheel_data, staging)
         packages_dir = root / "site-packages"
         packages_dir.mkdir(parents=True, exist_ok=True)
+        # Validate all collisions before mutating the shared import directory.
+        for file_name in installed_files:
+            relative = PurePosixPath(file_name)
+            staged_file = staging.joinpath(*relative.parts)
+            target = packages_dir.joinpath(*relative.parts)
+            if target.exists():
+                if not target.is_file() or hashlib.sha256(target.read_bytes()).digest() != hashlib.sha256(staged_file.read_bytes()).digest():
+                    raise DependencyError("Package file conflict: " + file_name)
         for file_name in installed_files:
             relative = PurePosixPath(file_name)
             staged_file = staging.joinpath(*relative.parts)
             target = packages_dir.joinpath(*relative.parts)
             target.parent.mkdir(parents=True, exist_ok=True)
             if target.exists():
-                if not target.is_file() or hashlib.sha256(target.read_bytes()).digest() != hashlib.sha256(staged_file.read_bytes()).digest():
-                    raise DependencyError("Package file conflict: " + file_name)
                 staged_file.unlink()
             else:
                 shutil.move(str(staged_file), str(target))
