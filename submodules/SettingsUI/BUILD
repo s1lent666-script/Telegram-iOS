@@ -151,6 +151,7 @@ swift_library(
         "//submodules/Utils/DeviceModel",
         "//submodules/PasscodeCore",
         "//submodules/WalletContext",
+        "//third-party/python-apple-support:PythonFramework",
     ],
     visibility = [
         "//visibility:public",
