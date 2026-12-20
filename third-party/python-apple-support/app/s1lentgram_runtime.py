@@ -158,7 +158,7 @@ def dispatch_post_request(request_name, account, response, error=None):
 def dispatch_update(update_name, account, update):
     """Run update hooks registered for the matching Telegram update constructor."""
     modified = False
-    for _, instance in _instances_for_hook("request", update_name):
+    for _, instance in _instances_for_hook("update", update_name):
         result = _dispatch_result(instance, instance.on_update_hook, update_name, account, update)
         if result.update is not None:
             update = result.update
@@ -178,7 +178,7 @@ def dispatch_update(update_name, account, update):
 def dispatch_updates(container_name, account, updates):
     """Run hooks for a Telegram updates container."""
     modified = False
-    for _, instance in _instances_for_hook("request", container_name):
+    for _, instance in _instances_for_hook("updates", container_name):
         result = _dispatch_result(instance, instance.on_updates_hook, container_name, account, updates)
         if result.updates is not None:
             updates = result.updates
@@ -195,18 +195,24 @@ def dispatch_updates(container_name, account, updates):
     )
 
 def dispatch_app_event(event_type):
-    """Notify every loaded plugin about an application lifecycle event."""
+    """Notify every loaded plugin; isolate failures so one plugin cannot block others."""
+    failures = []
     for plugin_id in loaded_plugin_ids():
         loaded = _loaded.get(plugin_id)
         if loaded is None:
             continue
         instance = loaded[1]
         if instance is not None:
-            instance.on_app_event(event_type)
+            try:
+                instance.on_app_event(event_type)
+            except Exception:
+                instance.logger.exception("Plugin app-event callback failed")
+                failures.append(plugin_id)
+    return tuple(failures)
 
 
 def registered_menu_items(menu_type=None):
-    """Return registered menu descriptors, optionally filtered by menu type."""
+    """Return menu descriptors in deterministic priority order."""
     items = []
     for plugin_id, (_, instance) in tuple(_loaded.items()):
         if instance is None:
@@ -214,4 +220,5 @@ def registered_menu_items(menu_type=None):
         for item_id, item in instance._menu_items.items():
             if menu_type is None or item.menu_type == menu_type:
                 items.append((plugin_id, item_id, item))
+    items.sort(key=lambda entry: (-int(entry[2].priority), entry[0], entry[1]))
     return tuple(items)
