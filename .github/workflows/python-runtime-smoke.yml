@@ -290,6 +290,42 @@ jobs:
               install_plugin_requirements("empty_requirements_probe", "__requirements__ = []")
               release_plugin_requirements("empty_requirements_probe")
 
+              with tempfile.TemporaryDirectory(prefix="s1lentgram-dependency-refs-") as directory:
+                  old_data_root = os.environ.get("S1LENTGRAM_PLUGIN_DATA_ROOT")
+                  data_root = Path(directory) / "PluginData"
+                  package_root = data_root.parent / "PythonPackages"
+                  site_packages = package_root / "site-packages"
+                  site_packages.mkdir(parents=True)
+                  shared_file = site_packages / "shared_module.py"
+                  shared_file.write_text("VALUE = 1", encoding="utf-8")
+                  os.environ["S1LENTGRAM_PLUGIN_DATA_ROOT"] = str(data_root)
+                  (package_root / "state.json").write_text(
+                      __import__("json").dumps({
+                          "plugins": {
+                              "plugin_a": ["shared-demo"],
+                              "plugin_b": ["shared-demo"],
+                          },
+                          "packages": {
+                              "shared-demo": {
+                                  "version": "1.0",
+                                  "requires": [],
+                                  "files": ["shared_module.py"],
+                              },
+                          },
+                      }),
+                      encoding="utf-8",
+                  )
+                  release_plugin_requirements("plugin_a")
+                  if not shared_file.exists():
+                      raise SystemExit("Shared dependency was removed while another plugin still uses it")
+                  release_plugin_requirements("plugin_b")
+                  if shared_file.exists():
+                      raise SystemExit("Unreferenced dependency was not cleaned up")
+                  if old_data_root is None:
+                      os.environ.pop("S1LENTGRAM_PLUGIN_DATA_ROOT", None)
+                  else:
+                      os.environ["S1LENTGRAM_PLUGIN_DATA_ROOT"] = old_data_root
+
               with tempfile.TemporaryDirectory(prefix="s1lentgram-dependency-test-") as directory:
                   wheel_buffer = io.BytesIO()
                   with zipfile.ZipFile(wheel_buffer, "w") as archive:
