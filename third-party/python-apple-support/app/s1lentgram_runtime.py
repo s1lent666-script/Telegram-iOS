@@ -38,11 +38,12 @@ def load_plugin(plugin_id, source, permissions=()):
             instance._plugin_name = str(module.__dict__.get("__name__", plugin_id))
             instance.logger = __import__("base_plugin")._PluginLogger(plugin_id)
             instance.on_plugin_load()
+            instance._s1lentgram_settings = list(instance.create_settings() or [])
         _loaded[plugin_id] = (module, instance)
         return {
             "plugin_id": plugin_id,
             "class_name": type(instance).__name__ if instance is not None else None,
-            "settings_count": len(instance.create_settings() or []) if instance is not None else 0,
+            "settings_count": len(instance._s1lentgram_settings) if instance is not None else 0,
             "registered_hooks": list(instance._s1lentgram_registered_hooks()) if instance is not None else [],
         }
     except Exception:
@@ -242,7 +243,11 @@ def describe_plugin_settings(plugin_id):
     from ui.settings import Header, Divider, Switch, Selector, Input, EditText, Text, Custom
 
     descriptors = []
-    for item in loaded[1].create_settings() or []:
+    settings = getattr(loaded[1], "_s1lentgram_settings", None)
+    if settings is None:
+        settings = list(loaded[1].create_settings() or [])
+        loaded[1]._s1lentgram_settings = settings
+    for item in settings:
         if isinstance(item, Header):
             descriptors.append({"type": "header", "text": str(item.text)})
         elif isinstance(item, Divider):
@@ -303,7 +308,10 @@ def update_plugin_setting(plugin_id, key, value):
     import json
     json.dumps(value, ensure_ascii=False)
     instance = loaded[1]
-    descriptors = instance.create_settings() or []
+    descriptors = getattr(instance, "_s1lentgram_settings", None)
+    if descriptors is None:
+        descriptors = list(instance.create_settings() or [])
+        instance._s1lentgram_settings = descriptors
     descriptor = next((
         item for item in descriptors
         if getattr(item, "key", None) == key
