@@ -21,7 +21,11 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private let bubbleRedSlider = UISlider()
     private let bubbleGreenSlider = UISlider()
     private let bubbleBlueSlider = UISlider()
+    private let backgroundRedSlider = UISlider()
+    private let backgroundGreenSlider = UISlider()
+    private let backgroundBlueSlider = UISlider()
     private let bubbleValueLabel = UILabel()
+    private let backgroundValueLabel = UILabel()
     private let colorValueLabel = UILabel()
     private let statusLabel = UILabel()
 
@@ -191,6 +195,27 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.bubbleValueLabel.textColor = UIColor(white: 0.75, alpha: 1)
         content.addArrangedSubview(self.bubbleValueLabel)
 
+        content.addArrangedSubview(self.sectionTitle("Фон чатов"))
+        let initialBackground = self.appearance.chatBackground ?? S1lentGramRGBColor(red: 0.045, green: 0.05, blue: 0.07)
+        self.configureSlider(self.backgroundRedSlider, title: "Красный", value: initialBackground.red)
+        self.configureSlider(self.backgroundGreenSlider, title: "Зелёный", value: initialBackground.green)
+        self.configureSlider(self.backgroundBlueSlider, title: "Синий", value: initialBackground.blue)
+        for (name, slider) in [("R", self.backgroundRedSlider), ("G", self.backgroundGreenSlider), ("B", self.backgroundBlueSlider)] {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 10
+            let label = UILabel()
+            label.text = name
+            label.textColor = UIColor(white: 0.8, alpha: 1)
+            label.widthAnchor.constraint(equalToConstant: 20).isActive = true
+            row.addArrangedSubview(label)
+            row.addArrangedSubview(slider)
+            content.addArrangedSubview(row)
+        }
+        self.backgroundValueLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+        self.backgroundValueLabel.textColor = UIColor(white: 0.75, alpha: 1)
+        content.addArrangedSubview(self.backgroundValueLabel)
+
         let save = UIButton(type: .system)
         save.setTitle("Сохранить оформление", for: .normal)
         save.setTitleColor(.white, for: .normal)
@@ -227,6 +252,9 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.bubbleRedSlider.addTarget(self, action: #selector(self.bubbleRGBChanged), for: .valueChanged)
         self.bubbleGreenSlider.addTarget(self, action: #selector(self.bubbleRGBChanged), for: .valueChanged)
         self.bubbleBlueSlider.addTarget(self, action: #selector(self.bubbleRGBChanged), for: .valueChanged)
+        self.backgroundRedSlider.addTarget(self, action: #selector(self.backgroundRGBChanged), for: .valueChanged)
+        self.backgroundGreenSlider.addTarget(self, action: #selector(self.backgroundRGBChanged), for: .valueChanged)
+        self.backgroundBlueSlider.addTarget(self, action: #selector(self.backgroundRGBChanged), for: .valueChanged)
         self.syncSliders()
         self.updatePreview()
     }
@@ -264,6 +292,33 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.bubbleRedSlider.value = Float(bubble.red * 255)
         self.bubbleGreenSlider.value = Float(bubble.green * 255)
         self.bubbleBlueSlider.value = Float(bubble.blue * 255)
+        let background = self.appearance.chatBackground ?? S1lentGramRGBColor(red: 0.045, green: 0.05, blue: 0.07)
+        self.backgroundRedSlider.value = Float(background.red * 255)
+        self.backgroundGreenSlider.value = Float(background.green * 255)
+        self.backgroundBlueSlider.value = Float(background.blue * 255)
+    }
+
+    @objc private func backgroundRGBChanged() {
+        self.appearance.chatBackground = S1lentGramRGBColor(
+            red: Double(self.backgroundRedSlider.value / 255),
+            green: Double(self.backgroundGreenSlider.value / 255),
+            blue: Double(self.backgroundBlueSlider.value / 255)
+        )
+        self.updateBackgroundValue()
+        self.persistAndApply()
+    }
+
+    private func updateBackgroundValue() {
+        let color = self.appearance.chatBackground ?? S1lentGramRGBColor(red: 0.045, green: 0.05, blue: 0.07)
+        self.backgroundValueLabel.text = String(
+            format: "RGB  %d, %d, %d   ·   #%02X%02X%02X",
+            Int((color.red * 255).rounded()),
+            Int((color.green * 255).rounded()),
+            Int((color.blue * 255).rounded()),
+            Int((color.red * 255).rounded()),
+            Int((color.green * 255).rounded()),
+            Int((color.blue * 255).rounded())
+        )
     }
 
     @objc private func bubbleRGBChanged() {
@@ -304,6 +359,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         let color = self.appearance.uiAccentColor
         self.previewButton.backgroundColor = color
         self.previewBubble.backgroundColor = self.appearance.outgoingBubble?.uiColor ?? color
+        self.previewCard.backgroundColor = self.appearance.chatBackground?.uiColor ?? UIColor(red: 0.09, green: 0.10, blue: 0.14, alpha: 1)
         self.redSlider.minimumTrackTintColor = color
         self.greenSlider.minimumTrackTintColor = color
         self.blueSlider.minimumTrackTintColor = color
@@ -317,6 +373,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
             Int((self.appearance.accent.blue * 255).rounded())
         )
         self.updateBubbleValue()
+        self.updateBackgroundValue()
     }
 
     private func persistAndApply() {
@@ -340,6 +397,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         let accountManager = self.context.sharedContext.accountManager
         let color = self.argb(self.appearance.accent)
         let bubbleColor = self.argb(self.appearance.outgoingBubble ?? self.appearance.accent)
+        let background = self.appearance.chatBackground.map { TelegramWallpaper.color(Int32(bitPattern: self.argb($0))) }
         let _ = accountManager.transaction { transaction -> Void in
             transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
                 let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
@@ -350,7 +408,8 @@ public final class S1lentGramAppearanceViewController: ViewController {
                         index: -1,
                         baseColor: .custom,
                         accentColor: color,
-                        bubbleColors: [bubbleColor]
+                        bubbleColors: [bubbleColor],
+                        wallpaper: background
                     )
                 }
                 return EnginePreferencesEntry(current.withUpdatedThemeSpecificAccentColors(accentColors))
@@ -361,7 +420,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
 
     @objc private func saveTapped() {
         self.persistAndApply()
-        self.statusLabel.text = "Акцент и цвет исходящих сообщений применены к теме Telegram."
+        self.statusLabel.text = "Акцент, исходящие сообщения и фон чатов применены к теме Telegram."
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
     }
 
