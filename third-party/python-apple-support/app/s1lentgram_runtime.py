@@ -1,7 +1,6 @@
 """Lifecycle loader and dispatchers for send, request, update, and app-event hooks on iOS."""
 import inspect
 import json
-import json
 import re
 import sys
 import types
