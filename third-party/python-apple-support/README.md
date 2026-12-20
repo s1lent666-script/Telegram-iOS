@@ -47,7 +47,7 @@ The Python compatibility layer is connected to the app's real Telegram pipelines
 - **on_update_hook** receives each incoming Telegram update constructor name and a bounded textual representation.
 - **on_updates_hook** receives an `Updates` container notification. Update hooks are observational on iOS: they cannot cancel or rewrite authoritative `pts`, `qts`, or `seq` state transitions.
 
-Loaded plugin menu items are exposed in native message, chat, and profile context menus. Menu callbacks may return a declarative native action.
+Loaded plugin menu items are exposed in native message, chat, and profile context menus. Callbacks that accept one argument receive a small native context object (for example `message_id`, `peer_id`, `text`, or `peer_title`). Menu callbacks may return a declarative native action.
 
 The `s1lentgram_ios` module and `BasePlugin.client()` provide portable iOS operations:
 - `get_platform()` and `get_device_info()` for non-sensitive platform metadata.
