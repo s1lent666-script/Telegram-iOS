@@ -103,6 +103,7 @@ def dispatch_send_message(account, params):
         result = _dispatch_result(instance, instance.on_send_message_hook, account, params)
         if result.params is not None:
             params = result.params
+            modified = True
         if result.strategy is HookStrategy.CANCEL:
             return HookResult(strategy=HookStrategy.CANCEL, params=params)
         if result.strategy in (HookStrategy.MODIFY, HookStrategy.MODIFY_FINAL):
@@ -194,11 +195,12 @@ def dispatch_updates(container_name, account, updates):
         updates=updates if modified else None,
     )
 
-def dispatch_app_event(event_type):
-    """Notify every loaded plugin; isolate failures so one plugin cannot block others."""
+def dispatch_app_event(event_type, plugin_id=None):
+    """Notify loaded plugins, optionally targeting one lifecycle transition."""
     failures = []
-    for plugin_id in loaded_plugin_ids():
-        loaded = _loaded.get(plugin_id)
+    target_ids = (plugin_id,) if plugin_id is not None else loaded_plugin_ids()
+    for current_id in target_ids:
+        loaded = _loaded.get(current_id)
         if loaded is None:
             continue
         instance = loaded[1]
@@ -207,7 +209,7 @@ def dispatch_app_event(event_type):
                 instance.on_app_event(event_type)
             except Exception:
                 instance.logger.exception("Plugin app-event callback failed")
-                failures.append(plugin_id)
+                failures.append(current_id)
     return tuple(failures)
 
 
