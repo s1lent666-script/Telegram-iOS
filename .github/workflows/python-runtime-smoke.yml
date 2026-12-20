@@ -169,7 +169,7 @@ jobs:
               sys.path.insert(0, str(host_sdk))
               os.environ["S1LENTGRAM_PLUGIN_DATA_ROOT"] = str(root / "plugin-data")
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
-              from s1lentgram_runtime import load_plugin, unload_plugin, _loaded
+              from s1lentgram_runtime import load_plugin, unload_plugin, dispatch_send_message, _loaded
               from types import SimpleNamespace
               sample_plugin = Path("examples/plugins/hello_world.plugin").read_text(encoding="utf-8")
               result = load_plugin("hello_world", sample_plugin, ("python.execute",))
@@ -181,9 +181,15 @@ jobs:
                   raise SystemExit("Exteragram outgoing-message hook was not registered")
               instance = _loaded["hello_world"][1]
               params = SimpleNamespace(message=".hello Alice")
-              hook_result = instance.on_send_message_hook(0, params)
+              hook_result = dispatch_send_message(0, params)
               if params.message != "Hello, Alice!" or hook_result.strategy.value != "modify":
-                  raise SystemExit("Exteragram outgoing-message hook compatibility check failed")
+                  raise SystemExit("Exteragram outgoing-message hook dispatcher compatibility check failed")
+              try:
+                  load_plugin("../unsafe", sample_plugin, ("python.execute",))
+              except ValueError:
+                  pass
+              else:
+                  raise SystemExit("Python runtime accepted an unsafe plugin identifier")
               instance.set_setting("smoke_persisted_value", {"enabled": True, "count": 3})
               if not unload_plugin("hello_world"):
                   raise SystemExit("Exteragram plugin unload lifecycle failed")
