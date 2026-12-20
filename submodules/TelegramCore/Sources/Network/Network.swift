@@ -1030,6 +1030,8 @@ public final class Network: NSObject {
     let requestService: NetworkEngineRequestService
     /// Every request this network sends passes through it; closed once the account is gone (`closeForRemovedAccount`).
     let requestGate: NetworkRequestGate
+    /// Stable local account-record ID shared by request, message and update plugin hooks.
+    let accountId: Int64
     private let accountRecordRemovalDisposable = MetaDisposable()
     let basePath: String
     private let mainSessionDelegate: NetworkMainSessionDelegate
@@ -1119,6 +1121,7 @@ public final class Network: NSObject {
     
     fileprivate init(queue: Queue, accountId: Int64, datacenterId: Int, context: MTContext, engine: NetworkEngine, switchingEngine: SwitchingNetworkEngine?, engineFactory: NetworkEngineFactory?, rustEngineDisabled: Bool, rustEngineWaitsForWebProxy: Bool, mainSession: NetworkEngineSession, mainSessionDelegate: NetworkMainSessionDelegate, telemetry: NetworkTelemetry?, _connectionStatus: Promise<ConnectionStatus>, basePath: String, appDataDisposable: Disposable, encryptionProvider: EncryptionProvider, useRequestTimeoutTimers: Bool, useBetaFeatures: Bool, useExperimentalFeatures: Bool, baseTcpConnectionInterfaceFactory: ((MTTcpConnectionInterfaceDelegate, DispatchQueue) -> MTTcpConnectionInterface)?, isAppExtension: Bool, initialWebProxyActive: Bool, launchTimeline: LaunchSyncTimeline? = nil, awaitsLaunchLead: Bool = false) {
         self.encryptionProvider = encryptionProvider
+        self.accountId = accountId
         self.requestGate = NetworkRequestGate(accountId: accountId)
         self.launchLeadAvailable = Atomic(value: awaitsLaunchLead)
         
