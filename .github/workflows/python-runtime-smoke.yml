@@ -179,7 +179,7 @@ jobs:
               from s1lentgram_dependencies import (
                   DependencyError, parse_requirement, _satisfies,
                   _wheel_for_release, install_plugin_requirements,
-                  release_plugin_requirements
+                  release_plugin_requirements, _marker_applies, _is_prerelease
               )
               from types import SimpleNamespace
               import io
@@ -258,6 +258,12 @@ jobs:
                   raise SystemExit("Compound PEP 508 version constraints failed")
               if _satisfies("2.30.0", specifiers):
                   raise SystemExit("Excluded PEP 508 version was incorrectly accepted")
+              if not _marker_applies('sample; python_version >= "3.11"'):
+                  raise SystemExit("Python-version dependency marker evaluation failed")
+              if _marker_applies('sample; sys_platform == "win32"'):
+                  raise SystemExit("iOS/macOS dependency marker was incorrectly enabled")
+              if not _is_prerelease("1.0rc1") or _is_prerelease("1.0.0"):
+                  raise SystemExit("Stable/pre-release version selection failed")
               if parse_requirement("beautifulsoup4")[0] != "beautifulsoup4":
                   raise SystemExit("Unpinned package requirement parsing failed")
               try:
