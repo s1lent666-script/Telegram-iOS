@@ -74,6 +74,24 @@ final class NetworkRequestGate {
     /// Hands `request` to `service`, or refuses it once the gate is closed (`EmptyDisposable`; it never completes). The
     /// engine gets a copy whose completion reaches `request` only if neither the caller nor the gate's close came first.
     func add(_ request: NetworkEngineRequest, to service: NetworkEngineRequestService) -> Disposable {
+        // Every account RPC, including launch batches and worker requests, passes through this gate.
+        // Only requests with wrapped Telegram API function metadata are exposed to plugin hooks.
+        let requestName = (request.shortMetadata as? WrappedRequestShortMetadata)?.functionName
+        let decision: S1lentGramCorePluginHooks.RequestDecision
+        if let requestName {
+            decision = S1lentGramCorePluginHooks.beforeRequest(name: requestName, payload: request.payload)
+        } else {
+            decision = S1lentGramCorePluginHooks.RequestDecision()
+        }
+        if decision.cancelled {
+            request.completed(.failure(NetworkEngineRequestFailure(
+                error: MTRpcError(errorCode: 499, errorDescription: "S1LENTGRAM_PLUGIN_CANCELLED"),
+                info: NetworkEngineResponseInfo(timestamp: 0.0, networkType: 0, duration: 0.0)
+            )))
+            return EmptyDisposable
+        }
+        let requestPayload = decision.payload ?? request.payload
+
         let entry = Entry(fail: {
             request.completed(.failure(NetworkEngineRequestFailure(error: NetworkRequestGate.closedError, info: NetworkEngineResponseInfo(timestamp: 0.0, networkType: 0, duration: 0.0))))
         })
@@ -89,10 +107,16 @@ final class NetworkRequestGate {
         self.lock.unlock()
 
         let forwarded = NetworkEngineRequest(
-            payload: request.payload,
+            payload: requestPayload,
             metadata: request.metadata,
             shortMetadata: request.shortMetadata,
-            parse: request.parse,
+            parse: { response in
+                guard let requestName else {
+                    return request.parse(response)
+                }
+                let responsePayload = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: response, error: nil) ?? response
+                return request.parse(responsePayload)
+            },
             options: request.options,
             shouldContinueAfterError: { context in
                 return request.shouldContinueAfterError(context)
@@ -102,6 +126,13 @@ final class NetworkRequestGate {
             progress: request.progress,
             completed: { [weak self] result in
                 if entry.claim().claimed {
+                    if case let .failure(failure) = result, let requestName {
+                        _ = S1lentGramCorePluginHooks.afterRequest(
+                            name: requestName,
+                            payload: nil,
+                            error: String(describing: failure.error)
+                        )
+                    }
                     self?.remove(id)
                     request.completed(result)
                 }
