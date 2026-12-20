@@ -22,7 +22,7 @@ import PresentationDataUtils
 import ChatPresentationInterfaceState
 
 extension ChatControllerImpl {
-    private func performS1lentGramPluginMenuCommand(pluginID: String, itemID: String, title: String) {
+    func performS1lentGramPluginMenuCommand(pluginID: String, itemID: String, title: String) {
         do {
             let result = try S1lentGramPythonRuntime.invokePluginMenuItem(pluginID: pluginID, itemID: itemID)
             if let result, let data = result.data(using: .utf8),
