@@ -167,6 +167,7 @@ jobs:
               # that the iOS runtime will receive after base64 decoding.
               import sys
               sys.path.insert(0, str(host_sdk))
+              os.environ["S1LENTGRAM_PLUGIN_DATA_ROOT"] = str(root / "plugin-data")
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
               from s1lentgram_runtime import load_plugin, unload_plugin, _loaded
               from types import SimpleNamespace
@@ -183,8 +184,17 @@ jobs:
               hook_result = instance.on_send_message_hook(0, params)
               if params.message != "Hello, Alice!" or hook_result.strategy.value != "modify":
                   raise SystemExit("Exteragram outgoing-message hook compatibility check failed")
+              instance.set_setting("smoke_persisted_value", {"enabled": True, "count": 3})
               if not unload_plugin("hello_world"):
                   raise SystemExit("Exteragram plugin unload lifecycle failed")
+              restored = load_plugin("hello_world", sample_plugin, ("python.execute",))
+              if restored["class_name"] != "HelloWorldPlugin":
+                  raise SystemExit("Exteragram plugin did not reload")
+              restored_instance = _loaded["hello_world"][1]
+              if restored_instance.get_setting("smoke_persisted_value") != {"enabled": True, "count": 3}:
+                  raise SystemExit("Plugin settings did not persist across unload/reload")
+              if not unload_plugin("hello_world"):
+                  raise SystemExit("Exteragram plugin second unload failed")
               try:
                   PluginContext("sample.denied", frozenset()).require_permission("python.execute")
               except PluginPermissionError:
