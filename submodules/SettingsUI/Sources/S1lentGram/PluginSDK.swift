@@ -12,6 +12,9 @@ public enum S1lentGramPluginCapability: String, CaseIterable, Codable, Hashable,
     case addSettings = "settings.add"
     case useDeviceMotion = "device.motion"
     case executePython = "python.execute"
+    case clipboardWrite = "clipboard.write"
+    case openExternalURL = "url.open"
+    case deviceHaptics = "device.haptics"
 }
 
 /// Stable metadata for a plugin implementation compiled into the application.
@@ -544,8 +547,9 @@ public actor S1lentGramPythonRuntime {
             _s1lentgram_menu_plugin_id, _s1lentgram_menu_item_id
         )
         _s1lentgram_menu_result_json = _s1lentgram_json.dumps(
-            None if _s1lentgram_menu_result is None else str(_s1lentgram_menu_result),
+            _s1lentgram_menu_result,
             ensure_ascii=False,
+            default=str,
         )
         """
         let status = script.withCString { PyRun_SimpleStringFlags($0, nil) }
