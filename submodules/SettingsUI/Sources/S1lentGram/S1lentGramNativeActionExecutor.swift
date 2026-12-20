@@ -1,4 +1,5 @@
 import UIKit
+import UserNotifications
 
 /// Executes a small, permission-checked set of declarative native iOS actions returned by Python plugins.
 @MainActor
@@ -58,6 +59,46 @@ public enum S1lentGramNativeActionExecutor {
                     )
                     alert.addAction(UIAlertAction(title: "ОК", style: .default))
                     presenter.present(alert, animated: true)
+                case "share_text":
+                    guard let text = action["text"] as? String else { throw NativeActionError.invalidPayload }
+                    let controller = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+                    if let popover = controller.popoverPresentationController {
+                        popover.sourceView = presenter.view
+                        popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                    }
+                    presenter.present(controller, animated: true)
+                case "show_notification":
+                    guard let title = action["title"] as? String,
+                          let body = action["body"] as? String else { throw NativeActionError.invalidPayload }
+                    let center = UNUserNotificationCenter.current()
+                    let settings = await center.notificationSettings()
+                    let authorized: Bool
+                    switch settings.authorizationStatus {
+                    case .authorized, .provisional, .ephemeral:
+                        authorized = true
+                    case .notDetermined:
+                        authorized = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+                    default:
+                        authorized = false
+                    }
+                    guard authorized else {
+                        throw NSError(
+                            domain: "S1lentGramNativeAPI",
+                            code: 403,
+                            userInfo: [NSLocalizedDescriptionKey: "Разреши уведомления для S1lentGram в настройках iOS."]
+                        )
+                    }
+                    let content = UNMutableNotificationContent()
+                    content.title = title
+                    content.body = body
+                    content.sound = .default
+                    let identifier = (action["identifier"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? UUID().uuidString
+                    let request = UNNotificationRequest(
+                        identifier: identifier,
+                        content: content,
+                        trigger: nil
+                    )
+                    try await center.add(request)
                 default:
                     throw NativeActionError.unsupportedAction(name)
                 }
