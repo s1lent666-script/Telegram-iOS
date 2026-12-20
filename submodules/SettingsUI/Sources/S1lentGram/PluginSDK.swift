@@ -295,7 +295,7 @@ public actor S1lentGramPythonRuntime {
             throw RuntimeError.invalidPluginIdentifier
         }
         #if canImport(Python)
-        try self.initializeInterpreter()
+        guard Py_IsInitialized() != 0 else { return }
         let gilState = PyGILState_Ensure()
         defer { PyGILState_Release(gilState) }
         let script = "import s1lentgram_runtime as _s1lentgram_runtime\n_s1lentgram_runtime.unload_plugin('" + id + "')"
