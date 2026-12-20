@@ -289,12 +289,12 @@ jobs:
               load_plugin("app_event_probe_a", app_event_probe_source, ("python.execute",))
               load_plugin("app_event_probe_b", app_event_probe_source, ("python.execute",))
               dispatch_app_event("resume", "app_event_probe_a")
-              if _loaded["app_event_probe_a"][1].last_event != "resume":
+              if _loaded["app_event_probe_a"][1].last_event is not __import__("base_plugin").AppEvent.RESUME:
                   raise SystemExit("Targeted app lifecycle event was not delivered")
               if hasattr(_loaded["app_event_probe_b"][1], "last_event"):
                   raise SystemExit("Targeted app lifecycle event leaked to another plugin")
               dispatch_app_event("start")
-              if _loaded["app_event_probe_b"][1].last_event != "start":
+              if _loaded["app_event_probe_b"][1].last_event is not __import__("base_plugin").AppEvent.START:
                   raise SystemExit("Broadcast app lifecycle event was not delivered")
               unload_plugin("app_event_probe_a")
               unload_plugin("app_event_probe_b")
