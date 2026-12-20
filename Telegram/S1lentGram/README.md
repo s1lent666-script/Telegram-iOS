@@ -19,21 +19,26 @@ back into the app target.
   Russian-language validation/storage errors.
 - Adds the “Управление плагинами” entry to both the classic Settings tab and
   the newer Settings v2 tab.
-- Defines a native Swift plugin contract (`S1lentGramNativePlugin`), stable
-  capability identifiers, and a context that exposes only explicitly granted
-  permissions to an implementation.
+- Defines a native Swift plugin SDK with stable capability identifiers,
+  explicit permission contexts, lifecycle methods, and a small typed event API.
+- Provides an actor-isolated runtime that registers compiled native modules,
+  starts enabled modules only when all requested capabilities are granted,
+  stops modules when disabled, and routes typed events only to active modules
+  with the chat-event capability.
+- Includes runtime regression tests for startup, event delivery, permission
+  denial, and stopping a module after it is disabled.
 
 ## Security and compatibility boundary
-The importer does not execute Python, DEX, Java, or native code. Plugin
-identifiers are validated again before enable/disable and removal operations,
-so malformed IDs cannot be used to form paths outside the plugin directory.
-Android plugins that depend on Android APIs or Exteragram hooks are not directly
-executable on iOS. Each feature needs a reviewed native Swift adapter using an
-explicit S1lentGram SDK API. The initial SDK contract is in
-`PluginSDK.swift`; it defines permission boundaries but does not yet provide
-runtime loading, chat-event delivery, or UI injection. Native implementations
-must be compiled into the signed app. Imported script files remain inert until
-a separately reviewed and sandboxed execution design exists.
+The importer does not execute Python, DEX, Java, or arbitrary native code.
+Plugin identifiers are validated again before enable/disable and removal
+operations, so malformed IDs cannot be used to form paths outside the plugin
+directory. Android plugins that depend on Android APIs or Exteragram hooks are
+not directly executable on iOS. Each feature needs a reviewed native Swift
+adapter using the S1lentGram SDK. Native implementations must be compiled into
+the signed app; imported script files remain inert. The runtime does not use
+dynamic library loading or evaluate downloaded code. The current event API is
+a typed foundation; it still needs to be connected to actual Telegram lifecycle
+and chat callbacks, and UI/settings extension points are not yet implemented.
 
 ## Integration status
 The plugin implementation is included by the existing SettingsUI Bazel source
