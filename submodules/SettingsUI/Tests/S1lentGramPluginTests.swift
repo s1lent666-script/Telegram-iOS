@@ -2,6 +2,36 @@ import XCTest
 @testable import SettingsUI
 
 final class S1lentGramPluginTests: XCTestCase {
+    func testAppearanceRGBValuesAreClamped() {
+        let color = S1lentGramRGBColor(red: 1.5, green: -0.2, blue: .nan)
+        XCTAssertEqual(color.red, 1.0)
+        XCTAssertEqual(color.green, 0.0)
+        XCTAssertEqual(color.blue, 0.0)
+    }
+
+    func testAppearancePersistsIndependentOutgoingBubbleColor() throws {
+        let appearance = S1lentGramAppearance(
+            preset: .custom,
+            accent: S1lentGramRGBColor(red: 0.9, green: 0.1, blue: 0.2),
+            outgoingBubble: S1lentGramRGBColor(red: 0.1, green: 0.3, blue: 0.8)
+        )
+        let data = try JSONEncoder().encode(appearance)
+        let decoded = try JSONDecoder().decode(S1lentGramAppearance.self, from: data)
+        XCTAssertEqual(decoded, appearance)
+    }
+
+    func testAppearanceDecodesSettingsSavedBeforeBubbleColorWasAdded() throws {
+        let legacy = """
+        {
+          "preset": "red",
+          "accent": { "red": 0.92, "green": 0.16, "blue": 0.22 }
+        }
+        """
+        let decoded = try JSONDecoder().decode(S1lentGramAppearance.self, from: Data(legacy.utf8))
+        XCTAssertNil(decoded.outgoingBubble)
+        XCTAssertEqual(decoded.accent, S1lentGramAppearance.defaultValue.accent)
+    }
+
     private let validPlugin = """
     __id__ = "sample.plugin"
     __name__ = "Sample Plugin"
