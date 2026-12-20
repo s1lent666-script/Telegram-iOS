@@ -209,6 +209,11 @@ jobs:
               import sys
               sys.path.insert(0, str(host_sdk))
               os.environ["S1LENTGRAM_PLUGIN_DATA_ROOT"] = str(root / "plugin-data")
+              # A corrupt per-plugin settings file must be recoverable: the
+              # logger is available while BasePlugin ignores malformed JSON.
+              malformed_settings = root / "plugin-data" / "malformed_settings_probe" / "settings.json"
+              malformed_settings.parent.mkdir(parents=True, exist_ok=True)
+              malformed_settings.write_text("{not valid json", encoding="utf-8")
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
               from s1lentgram_runtime import (
                   load_plugin, unload_plugin, dispatch_send_message,
@@ -218,6 +223,11 @@ jobs:
                   describe_registered_menu_items, make_native_update, _loaded
               )
               from base_plugin import BasePlugin, HookResult, HookStrategy
+              class MalformedSettingsProbe(BasePlugin):
+                  pass
+              malformed_instance = MalformedSettingsProbe()
+              if malformed_instance.export_settings() != {}:
+                  raise SystemExit("Malformed plugin settings were not safely ignored")
               from s1lentgram_dependencies import (
                   DependencyError, parse_requirement, _satisfies,
                   _wheel_for_release, install_plugin_requirements,
