@@ -52,7 +52,7 @@ def unload_plugin(plugin_id):
         if instance is not None:
             instance.on_plugin_unload()
     finally:
-        sys.modules.pop(module.__name__, None)
+        sys.modules.pop("s1lentgram_plugin_" + plugin_id, None)
     return True
 
 
