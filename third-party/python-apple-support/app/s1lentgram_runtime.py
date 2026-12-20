@@ -335,6 +335,22 @@ def update_plugin_setting(plugin_id, key, value):
     return value
 
 
+def describe_registered_menu_items(menu_type=None):
+    """Export all loaded menu entries for native Telegram context-menu surfaces."""
+    items = []
+    for plugin_id, item_id, item in registered_menu_items(menu_type):
+        items.append({
+            "plugin_id": plugin_id,
+            "item_id": str(item_id),
+            "menu_type": str(getattr(item.menu_type, "value", item.menu_type)),
+            "text": str(item.text),
+            "subtext": str(item.subtext or ""),
+            "icon": str(item.icon or ""),
+            "priority": int(item.priority),
+        })
+    return items
+
+
 def describe_plugin_menu_items(plugin_id):
     """Export a plugin's menu items as safe display metadata for the native host."""
     loaded = _loaded.get(plugin_id)
