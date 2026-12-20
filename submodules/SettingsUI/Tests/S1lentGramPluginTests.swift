@@ -327,4 +327,50 @@ final class S1lentGramPluginTests: XCTestCase {
         )
     }
 
+
+    func testPythonRuntimeRequiresExplicitExecutionPermission() async throws {
+        let runtime = S1lentGramPythonRuntime()
+        do {
+            try await runtime.execute(
+                source: "print('not allowed')",
+                pluginID: "sample.plugin",
+                context: S1lentGramPluginContext(grantedCapabilities: [])
+            )
+            XCTFail("Expected Python execution to be denied")
+        } catch S1lentGramPythonRuntime.RuntimeError.permissionDenied {
+            // Expected: installation or enablement alone is not consent.
+        }
+    }
+
+    func testPythonRuntimeRejectsOversizedSource() async throws {
+        let runtime = S1lentGramPythonRuntime()
+        let source = String(repeating: "x", count: S1lentGramPythonRuntime.maximumSourceSize + 1)
+        let context = S1lentGramPluginContext(grantedCapabilities: [.executePython])
+        do {
+            try await runtime.execute(
+                source: source,
+                pluginID: "sample.plugin",
+                context: context
+            )
+            XCTFail("Expected oversized Python source to be rejected")
+        } catch S1lentGramPythonRuntime.RuntimeError.sourceTooLarge {
+            // Expected: plugin source size is bounded before interpretation.
+        }
+    }
+
+    func testPythonRuntimeRejectsUnsafePluginIdentifier() async throws {
+        let runtime = S1lentGramPythonRuntime()
+        let context = S1lentGramPluginContext(grantedCapabilities: [.executePython])
+        do {
+            try await runtime.execute(
+                source: "print('unsafe id')",
+                pluginID: "../outside",
+                context: context
+            )
+            XCTFail("Expected invalid plugin identifier to be rejected")
+        } catch S1lentGramPythonRuntime.RuntimeError.invalidPluginIdentifier {
+            // Expected: plugin identifiers cannot escape their storage scope.
+        }
+    }
+
 }
