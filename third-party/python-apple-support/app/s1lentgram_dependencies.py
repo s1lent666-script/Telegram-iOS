@@ -1,0 +1,343 @@
+"""Small, auditable PyPI installer for Exteragram-style plugin requirements.
+
+Only universal pure-Python wheels (*-none-any.whl) are accepted. This is
+intentionally not pip: native extensions, build backends, sdists, .pth startup
+files and platform-specific wheels are rejected.
+"""
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import tempfile
+import threading
+import urllib.parse
+import urllib.request
+import zipfile
+from email.parser import Parser
+from pathlib import Path, PurePosixPath
+
+_MAX_JSON = 8 * 1024 * 1024
+_MAX_WHEEL = 24 * 1024 * 1024
+_MAX_FILES = 6000
+_LOCK = threading.RLock()
+_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
+_REQ_RE = re.compile(
+    r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]+\])?\s*"
+    r"(?:(===|~=|==|!=|<=|>=|<|>)\s*([A-Za-z0-9.*+!_-]+))?\s*$"
+)
+
+
+class DependencyError(RuntimeError):
+    pass
+
+
+def _root() -> Path:
+    configured = os.environ.get("S1LENTGRAM_PLUGIN_DATA_ROOT")
+    base = Path(configured).expanduser() if configured else Path.home() / "Library" / "Application Support" / "S1lentGram" / "PluginData"
+    return base.parent / "PythonPackages"
+
+
+def _canonical(name: str) -> str:
+    if not isinstance(name, str) or not _NAME_RE.fullmatch(name):
+        raise DependencyError("Invalid package name")
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _version_key(value: str):
+    # Deterministic numeric/alphanumeric ordering sufficient for common PyPI releases.
+    parts = re.findall(r"\d+|[A-Za-z]+", str(value).lower())
+    return tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts)
+
+
+def _satisfies(version: str, operator: str | None, wanted: str | None) -> bool:
+    if not operator or not wanted:
+        return True
+    if operator == "===":
+        return version == wanted
+    if operator == "==":
+        return version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1]))
+    if operator == "!=":
+        return not (version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1])))
+    left, right = _version_key(version), _version_key(wanted)
+    if operator == ">=": return left >= right
+    if operator == "<=": return left <= right
+    if operator == ">": return left > right
+    if operator == "<": return left < right
+    if operator == "~=":
+        if left < right: return False
+        prefix = wanted.split(".")
+        compatible_prefix = ".".join(prefix[:-1]) if len(prefix) > 1 else prefix[0]
+        return version == compatible_prefix or version.startswith(compatible_prefix + ".")
+    return False
+
+
+def parse_requirement(value: str):
+    if not isinstance(value, str) or ";" in value or " @ " in value:
+        raise DependencyError("Environment markers and direct URLs are not supported yet: " + str(value))
+    match = _REQ_RE.fullmatch(value)
+    if not match:
+        raise DependencyError("Unsupported PEP 508 requirement: " + str(value))
+    name, operator, version = match.groups()
+    return _canonical(name), operator, version
+
+
+def _read_url(url: str, limit: int) -> bytes:
+    request = urllib.request.Request(
+        url,
+        headers={"User-Agent": "S1lentGram-PythonPluginRuntime/1.0", "Accept": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=30) as response:
+        if response.geturl().split(":", 1)[0].lower() != "https":
+            raise DependencyError("Package index redirected away from HTTPS")
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise DependencyError("PyPI response exceeds the size limit")
+    return data
+
+
+def _pypi_json(name: str):
+    encoded = urllib.parse.quote(name, safe="")
+    try:
+        return json.loads(_read_url("https://pypi.org/pypi/" + encoded + "/json", _MAX_JSON))
+    except DependencyError:
+        raise
+    except Exception as error:
+        raise DependencyError("Unable to read PyPI metadata for " + name + ": " + str(error)) from error
+
+
+def _wheel_for_release(release_files):
+    candidates = []
+    for item in release_files or ():
+        filename = item.get("filename", "")
+        if not filename.endswith(".whl"):
+            continue
+        parts = filename[:-4].split("-")
+        if len(parts) < 5:
+            continue
+        python_tag, abi_tag, platform_tag = parts[-3:]
+        if abi_tag != "none" or platform_tag != "any":
+            continue
+        if not (python_tag in ("py3", "py2.py3") or python_tag.startswith("py3.")):
+            continue
+        digest = (item.get("digests") or {}).get("sha256")
+        url = item.get("url")
+        if not digest or not re.fullmatch(r"[0-9a-f]{64}", digest) or not isinstance(url, str) or not url.startswith("https://"):
+            continue
+        candidates.append(item)
+    return sorted(candidates, key=lambda item: item["filename"])[0] if candidates else None
+
+
+def _installed_state(root: Path):
+    state_path = root / "state.json"
+    try:
+        value = json.loads(state_path.read_text(encoding="utf-8"))
+        if isinstance(value, dict):
+            return value
+    except (OSError, ValueError, TypeError):
+        pass
+    return {"plugins": {}, "packages": {}}
+
+
+def _save_state(root: Path, state):
+    root.mkdir(parents=True, exist_ok=True)
+    temporary = root / "state.json.tmp"
+    temporary.write_text(json.dumps(state, sort_keys=True, indent=2), encoding="utf-8")
+    os.replace(str(temporary), str(root / "state.json"))
+
+
+def _metadata_from_wheel(data: bytes):
+    with tempfile.TemporaryDirectory(prefix="s1lentgram-wheel-meta-") as directory:
+        archive_path = Path(directory) / "package.whl"
+        archive_path.write_bytes(data)
+        with zipfile.ZipFile(archive_path) as archive:
+            names = archive.namelist()
+            metadata_names = [name for name in names if name.endswith(".dist-info/METADATA")]
+            if len(metadata_names) != 1:
+                raise DependencyError("Wheel must contain exactly one dist-info/METADATA")
+            info = archive.getinfo(metadata_names[0])
+            if info.file_size > 1024 * 1024:
+                raise DependencyError("Wheel metadata is too large")
+            return Parser().parsestr(archive.read(info).decode("utf-8", "replace"))
+
+
+def _safe_extract_wheel(data: bytes, destination: Path):
+    if len(data) > _MAX_WHEEL:
+        raise DependencyError("Wheel exceeds the download size limit")
+    destination.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="s1lentgram-wheel-") as directory:
+        archive_path = Path(directory) / "package.whl"
+        archive_path.write_bytes(data)
+        with zipfile.ZipFile(archive_path) as archive:
+            members = archive.infolist()
+            if len(members) > _MAX_FILES:
+                raise DependencyError("Wheel contains too many files")
+            for member in members:
+                raw = member.filename
+                path = PurePosixPath(raw)
+                if path.is_absolute() or ".." in path.parts or "\\" in raw:
+                    raise DependencyError("Unsafe path inside wheel")
+                if not raw or raw.endswith("/"):
+                    continue
+                if raw.endswith(".pth") or "/scripts/" in raw or raw.startswith("scripts/"):
+                    raise DependencyError("Wheel contains executable startup or script files")
+                mode = (member.external_attr >> 16) & 0o170000
+                if mode == 0o120000:
+                    raise DependencyError("Symlinks are not allowed in wheels")
+                if member.file_size > _MAX_WHEEL:
+                    raise DependencyError("Wheel member exceeds size limit")
+            for member in members:
+                raw = member.filename
+                if raw.endswith("/") or raw.endswith(".pth"):
+                    continue
+                path = PurePosixPath(raw)
+                parts = list(path.parts)
+                if len(parts) >= 3 and parts[0].endswith(".data") and parts[1] in ("purelib", "platlib"):
+                    parts = parts[2:]
+                elif len(parts) >= 2 and parts[0].endswith(".data"):
+                    continue
+                if not parts:
+                    continue
+                target = destination.joinpath(*parts)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(member) as source, target.open("wb") as output:
+                    shutil.copyfileobj(source, output)
+
+
+def _resolve_and_install(name: str, operator, wanted, root: Path, state, resolving: set[str], installed_for_plugin: set[str]):
+    if name in resolving:
+        return
+    resolving.add(name)
+    try:
+        package_record = state["packages"].get(name)
+        if package_record:
+            active_version = package_record.get("version", "")
+            if _satisfies(active_version, operator, wanted):
+                installed_for_plugin.add(name)
+                for dependency in package_record.get("requires", []):
+                    dep_name, dep_op, dep_version = parse_requirement(dependency)
+                    _resolve_and_install(dep_name, dep_op, dep_version, root, state, resolving, installed_for_plugin)
+                return
+            raise DependencyError(
+                "Version conflict for " + name + ": installed " + active_version +
+                " does not satisfy " + str(operator or "") + str(wanted or "any")
+            )
+
+        metadata = _pypi_json(name)
+        releases = metadata.get("releases", {})
+        choices = sorted(
+            (version for version, files in releases.items() if _wheel_for_release(files) and _satisfies(version, operator, wanted)),
+            key=_version_key,
+            reverse=True,
+        )
+        if not choices:
+            raise DependencyError("No compatible pure-Python wheel for " + name + " " + str(operator or "") + str(wanted or ""))
+        version = choices[0]
+        wheel = _wheel_for_release(releases[version])
+        wheel_data = _read_url(wheel["url"], _MAX_WHEEL)
+        if hashlib.sha256(wheel_data).hexdigest() != wheel["digests"]["sha256"]:
+            raise DependencyError("SHA-256 verification failed for " + name)
+
+        package_metadata = _metadata_from_wheel(wheel_data)
+        metadata_name = _canonical(package_metadata.get("Name", ""))
+        metadata_version = package_metadata.get("Version", "")
+        if metadata_name != name or metadata_version != version:
+            raise DependencyError("Wheel metadata does not match the PyPI release")
+        requires = list(package_metadata.get_all("Requires-Dist", []))
+        # Marked dependencies are not silently guessed; install only unconditional ones.
+        unconditional = []
+        for dependency in requires:
+            if ";" in dependency:
+                continue
+            unconditional.append(dependency)
+
+        staging = root / (".staging-" + name)
+        if staging.exists():
+            shutil.rmtree(staging)
+        _safe_extract_wheel(wheel_data, staging)
+        packages_dir = root / "site-packages"
+        packages_dir.mkdir(parents=True, exist_ok=True)
+        for child in staging.iterdir():
+            target = packages_dir / child.name
+            if target.exists():
+                if target.is_dir(): shutil.rmtree(target)
+                else: target.unlink()
+            shutil.move(str(child), str(target))
+        staging.rmdir()
+
+        state["packages"][name] = {
+            "version": version,
+            "requires": unconditional,
+            "wheel": wheel["filename"],
+        }
+        installed_for_plugin.add(name)
+        _save_state(root, state)
+        for dependency in unconditional:
+            dep_name, dep_op, dep_version = parse_requirement(dependency)
+            _resolve_and_install(dep_name, dep_op, dep_version, root, state, resolving, installed_for_plugin)
+    finally:
+        resolving.discard(name)
+
+
+def install_plugin_requirements(plugin_id: str, source: str):
+    """AST-read __requirements__, install pure wheels and add their import path."""
+    if not isinstance(plugin_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", plugin_id):
+        raise DependencyError("Invalid plugin identifier")
+    try:
+        tree = ast.parse(source, filename=plugin_id + ".plugin")
+    except SyntaxError as error:
+        raise DependencyError("Plugin source has invalid Python syntax: " + str(error)) from error
+    requirements = []
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "__requirements__" for target in node.targets):
+            try:
+                value = ast.literal_eval(node.value)
+            except Exception as error:
+                raise DependencyError("__requirements__ must be a literal list of strings") from error
+            if not isinstance(value, (list, tuple)) or not all(isinstance(item, str) for item in value):
+                raise DependencyError("__requirements__ must be a list of strings")
+            requirements.extend(value)
+            break
+    root = _root()
+    packages_dir = root / "site-packages"
+    with _LOCK:
+        state = _installed_state(root)
+        state.setdefault("plugins", {})
+        state.setdefault("packages", {})
+        resolved = set()
+        for requirement in requirements:
+            name, operator, version = parse_requirement(requirement)
+            _resolve_and_install(name, operator, version, root, state, set(), resolved)
+        state["plugins"][plugin_id] = sorted(resolved)
+        _save_state(root, state)
+        if str(packages_dir) not in sys.path:
+            sys.path.insert(0, str(packages_dir))
+    return tuple(sorted(resolved))
+
+
+def release_plugin_requirements(plugin_id: str):
+    """Drop this plugin's references; remove packages no other plugin needs."""
+    root = _root()
+    with _LOCK:
+        state = _installed_state(root)
+        state.setdefault("plugins", {}).pop(plugin_id, None)
+        referenced = {name for values in state.get("plugins", {}).values() for name in values}
+        packages_dir = root / "site-packages"
+        for name, record in list(state.get("packages", {}).items()):
+            if name in referenced:
+                continue
+            # Remove only the exact top-level package and its matching dist-info.
+            if packages_dir.exists():
+                for path in packages_dir.glob("*"):
+                    lower = path.name.lower().replace("_", "-").replace(".", "-")
+                    if lower == name or lower.startswith(name + "-") and lower.endswith(".dist-info"):
+                        if path.is_dir(): shutil.rmtree(path, ignore_errors=True)
+                        else:
+                            try: path.unlink()
+                            except OSError: pass
+            state["packages"].pop(name, None)
+        _save_state(root, state)
