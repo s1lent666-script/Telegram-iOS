@@ -181,11 +181,9 @@ jobs:
                   symlinks=True,
               )
               host_sdk = python_home / "app"
-              host_sdk.mkdir()
-              (host_sdk / "__init__.py").write_text(
-                  '"""S1lentGram Python plugin host SDK."""\\n',
-                  encoding="utf-8",
-              )
+              shutil.copytree(repository / "app", host_sdk, symlinks=True)
+              if not (host_sdk / "s1lentgram.py").is_file():
+                  raise SystemExit("S1lentGram Python SDK module was not copied into PYTHONHOME")
 
           archive_path.unlink()
           print("Verified BeeWare CPython 3.11-b13:", asset["name"])
