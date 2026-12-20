@@ -4931,7 +4931,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     })))
                 }
                 // S1lentGram plugin commands for peer/chat context actions.
-                for menuType in ["chat_action_menu", "profile_action_menu"] {
+                for menuType in ["chat_action_menu"] {
                     for command in S1lentGramPythonRuntime.registeredMenuDescriptors(menuType: menuType) {
                         guard let pluginID = command["plugin_id"] as? String,
                               let itemID = command["item_id"] as? String else {
