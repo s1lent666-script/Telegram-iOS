@@ -545,7 +545,17 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                let value = try? JSONSerialization.jsonObject(with: data),
                let action = value as? [String: Any],
                action["__s1lentgram_native_action__"] is String {
-                self.performNativePluginAction(action, plugin: plugin, fallbackTitle: title)
+                guard let permissionStore = self.permissionStore else {
+                    self.showImportError(ManagerError.permissionStoreUnavailable)
+                    return
+                }
+                S1lentGramNativeActionExecutor.execute(
+                    action,
+                    pluginID: plugin.manifest.id,
+                    permissionStore: permissionStore,
+                    presenter: self,
+                    fallbackTitle: title
+                )
                 return
             }
             let displayResult: String
