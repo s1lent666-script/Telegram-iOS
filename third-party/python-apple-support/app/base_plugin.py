@@ -13,14 +13,20 @@ from typing import Any, Callable, Dict, Optional
 
 
 class HookStrategy(Enum):
-    CONTINUE = "continue"
+    DEFAULT = "default"
+    CONTINUE = "default"
     MODIFY = "modify"
+    MODIFY_FINAL = "modify_final"
     CANCEL = "cancel"
 
 
 @dataclass
 class HookResult:
-    strategy: HookStrategy = HookStrategy.CONTINUE
+    strategy: HookStrategy = HookStrategy.DEFAULT
+    request: Any = None
+    response: Any = None
+    update: Any = None
+    updates: Any = None
     params: Any = None
 
 
@@ -183,7 +189,13 @@ class BasePlugin:
     def pre_request_hook(self, request_name: str, account: int, request: Any) -> HookResult:
         return HookResult()
 
-    def post_request_hook(self, request_name: str, account: int, request: Any, response: Any) -> HookResult:
+    def post_request_hook(self, request_name: str, account: int, response: Any, error: Any) -> HookResult:
+        return HookResult()
+
+    def on_update_hook(self, update_name: str, account: int, update: Any) -> HookResult:
+        return HookResult()
+
+    def on_updates_hook(self, container_name: str, account: int, updates: Any) -> HookResult:
         return HookResult()
 
     def on_send_message_hook(self, account: int, params: Any) -> HookResult:
