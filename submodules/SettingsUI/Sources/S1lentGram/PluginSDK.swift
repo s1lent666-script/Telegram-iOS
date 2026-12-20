@@ -316,14 +316,14 @@ public actor S1lentGramPythonRuntime {
 
         let sourceBase64 = Data(source.utf8).base64EncodedString()
         let permissionLiteral = "[" + context.grantedCapabilities
-            .map { "'\\($0.rawValue)'" }
+            .map { "'\($0.rawValue)'" }
             .sorted()
             .joined(separator: ", ") + "]"
         let bootstrap = """
         import base64 as _s1lentgram_base64
-        _s1lentgram_plugin_id = '\\(pluginID)'
-        _s1lentgram_permissions = \\(permissionLiteral)
-        _s1lentgram_source = _s1lentgram_base64.b64decode('\\(sourceBase64)').decode('utf-8')
+        _s1lentgram_plugin_id = '\(pluginID)'
+        _s1lentgram_permissions = \(permissionLiteral)
+        _s1lentgram_source = _s1lentgram_base64.b64decode('\(sourceBase64)').decode('utf-8')
         _s1lentgram_globals = {
             "__name__": "s1lentgram_plugin_" + _s1lentgram_plugin_id,
             "__file__": "<s1lentgram-plugin:" + _s1lentgram_plugin_id + ">",
