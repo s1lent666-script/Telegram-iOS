@@ -13,6 +13,7 @@ on:
       - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAIViewController.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceViewController.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearance.swift"
+      - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceStore.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceUIKit.swift"
       - "submodules/TelegramUIPreferences/Sources/BubblelessThemeSettings.swift"
       - "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift"
@@ -405,6 +406,7 @@ jobs:
                   Path("submodules/SettingsUI/Sources/S1lentGram/PluginStore.swift"),
                   Path("submodules/SettingsUI/Sources/S1lentGram/PluginPermissionStore.swift"),
                   Path("submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearance.swift"),
+                  Path("submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceStore.swift"),
                   Path("submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceUIKit.swift"),
               ]
               for source_path in core_sources:
@@ -435,6 +437,7 @@ jobs:
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAIViewController.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceViewController.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearance.swift",
+                      "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceStore.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceUIKit.swift",
                       "submodules/SettingsUI/Tests/S1lentGramPluginTests.swift",
                       "submodules/TelegramUIPreferences/Sources/BubblelessThemeSettings.swift",
