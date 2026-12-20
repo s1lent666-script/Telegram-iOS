@@ -20,6 +20,19 @@ final class S1lentGramPluginTests: XCTestCase {
         XCTAssertEqual(decoded, appearance)
     }
 
+    func testAppearancePersistsCustomChatBackground() throws {
+        let appearance = S1lentGramAppearance(
+            preset: .custom,
+            accent: S1lentGramRGBColor(red: 0.9, green: 0.2, blue: 0.1),
+            outgoingBubble: S1lentGramRGBColor(red: 0.1, green: 0.4, blue: 0.8),
+            chatBackground: S1lentGramRGBColor(red: 0.02, green: 0.03, blue: 0.06)
+        )
+        let data = try JSONEncoder().encode(appearance)
+        let decoded = try JSONDecoder().decode(S1lentGramAppearance.self, from: data)
+        XCTAssertEqual(decoded.chatBackground, appearance.chatBackground)
+        XCTAssertEqual(decoded.outgoingBubble, appearance.outgoingBubble)
+    }
+
     func testAppearanceDecodesSettingsSavedBeforeBubbleColorWasAdded() throws {
         let legacy = """
         {
@@ -29,6 +42,7 @@ final class S1lentGramPluginTests: XCTestCase {
         """
         let decoded = try JSONDecoder().decode(S1lentGramAppearance.self, from: Data(legacy.utf8))
         XCTAssertNil(decoded.outgoingBubble)
+        XCTAssertNil(decoded.chatBackground)
         XCTAssertEqual(decoded.accent, S1lentGramAppearance.defaultValue.accent)
     }
 
