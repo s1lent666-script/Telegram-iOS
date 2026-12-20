@@ -71,7 +71,7 @@ public final class S1lentGramGravitationShakeController {
         self.defaults.set(normalized.sensitivity, forKey: self.sensitivityKey)
         self.defaults.set(normalized.hapticsEnabled, forKey: self.hapticsKey)
 
-        if normalized.enabled {
+        if normalized.enabled && normalized.gravityEnabled {
             self.startMotionUpdatesIfNeeded()
         } else {
             self.stopMotionUpdates()
@@ -121,7 +121,7 @@ public final class S1lentGramGravitationShakeController {
     }
 
     private func startMotionUpdatesIfNeeded() {
-        guard self.settings.enabled, self.motionManager.isAccelerometerAvailable else {
+        guard self.settings.enabled, self.settings.gravityEnabled, self.motionManager.isAccelerometerAvailable else {
             self.stopMotionUpdates()
             return
         }
