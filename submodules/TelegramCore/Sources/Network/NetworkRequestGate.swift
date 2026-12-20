@@ -89,7 +89,7 @@ final class NetworkRequestGate {
 
         // Every account RPC, including launch batches and worker requests, passes through this gate.
         // Only requests with wrapped Telegram API function metadata are exposed to plugin hooks.
-        let requestName = (request.shortMetadata as? WrappedRequestShortMetadata)?.functionName
+        let requestName = request.shortMetadata.functionName
         let decision: S1lentGramCorePluginHooks.RequestDecision
         if let requestName {
             decision = S1lentGramCorePluginHooks.beforeRequest(account: self.accountId, name: requestName, payload: request.payload)
