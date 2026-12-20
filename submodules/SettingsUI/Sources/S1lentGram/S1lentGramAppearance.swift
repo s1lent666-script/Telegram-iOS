@@ -1,6 +1,6 @@
 import Foundation
 
-/// Stores the user-selectable accent colors for S1lentGram.
+/// Stores S1lentGram accent, message bubble and chat background colors.
 /// This model is intentionally UI-independent so it can be shared by settings
 /// screens and persisted preferences without coupling it to a specific view.
 public struct S1lentGramRGBColor: Codable, Equatable, Sendable {
