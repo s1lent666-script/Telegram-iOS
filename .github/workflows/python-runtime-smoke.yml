@@ -215,6 +215,36 @@ jobs:
                   raise SystemExit("Dedicated Telegram updates-container hook dispatch failed")
               if not unload_plugin("update_probe"):
                   raise SystemExit("Update-hook test plugin did not unload")
+
+              cancel_probe_source = """
+          from base_plugin import BasePlugin, HookResult, HookStrategy
+          class CancelProbe(BasePlugin):
+              def on_plugin_load(self):
+                  self.add_on_send_message_hook(priority=100)
+              def on_send_message_hook(self, account, params):
+                  return HookResult(strategy=HookStrategy.CANCEL)
+          """
+              load_plugin("cancel_probe", cancel_probe_source, ("python.execute",))
+              cancelled = dispatch_send_message(0, SimpleNamespace(message="blocked"))
+              if cancelled.strategy is not HookStrategy.CANCEL:
+                  raise SystemExit("Outgoing-message cancellation strategy failed")
+              if not unload_plugin("cancel_probe"):
+                  raise SystemExit("Cancel-hook test plugin did not unload")
+
+              menu_probe_source = """
+          from base_plugin import BasePlugin, MenuItemData, MenuItemType
+          class MenuProbe(BasePlugin):
+              def on_plugin_load(self):
+                  self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "low", lambda: None, priority=1))
+                  self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "high", lambda: None, priority=50))
+          """
+              load_plugin("menu_probe", menu_probe_source, ("python.execute",))
+              from s1lentgram_runtime import registered_menu_items
+              menu_items = registered_menu_items()
+              if len(menu_items) != 2 or menu_items[0][2].text != "high":
+                  raise SystemExit("Plugin menu priority ordering failed")
+              if not unload_plugin("menu_probe"):
+                  raise SystemExit("Menu test plugin did not unload")
               try:
                   load_plugin("../unsafe", sample_plugin, ("python.execute",))
               except ValueError:
