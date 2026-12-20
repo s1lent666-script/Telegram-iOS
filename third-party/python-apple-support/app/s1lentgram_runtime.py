@@ -28,6 +28,7 @@ def load_plugin(plugin_id, source, permissions=()):
         instance = candidates[0]() if candidates else None
         if instance is not None:
             instance._plugin_id = plugin_id
+            instance._plugin_name = str(module.__dict__.get("__name__", plugin_id))
             instance.logger = __import__("base_plugin")._PluginLogger(plugin_id)
             instance.on_plugin_load()
         _loaded[plugin_id] = (module, instance)
