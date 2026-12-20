@@ -2064,6 +2064,7 @@ ios_application(
     resources = [
         ":LaunchScreen",
         ":S1lentGramSecretRoomResources",
+        "//third-party/python-apple-support:PythonRuntimeResources",
         #":DefaultAppIcon",
     ] + ([":WidgetRuntimeExtension_ExtensionPoint"] if telegram_has_widget_runtime_extension else []),
     frameworks = [
