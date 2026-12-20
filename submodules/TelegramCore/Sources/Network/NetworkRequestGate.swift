@@ -93,6 +93,13 @@ final class NetworkRequestGate {
         let requestPayload = decision.payload ?? request.payload
 
         let entry = Entry(fail: {
+            if let requestName {
+                _ = S1lentGramCorePluginHooks.afterRequest(
+                    name: requestName,
+                    payload: nil,
+                    error: String(describing: NetworkRequestGate.closedError)
+                )
+            }
             request.completed(.failure(NetworkEngineRequestFailure(error: NetworkRequestGate.closedError, info: NetworkEngineResponseInfo(timestamp: 0.0, networkType: 0, duration: 0.0))))
         })
         let id: Int
