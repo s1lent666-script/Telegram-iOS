@@ -33,6 +33,14 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private let previewGradient = CAGradientLayer()
     private let colorValueLabel = UILabel()
     private let statusLabel = UILabel()
+    private var gravitationSettings = S1lentGramGravitationShakeSettings.defaultValue
+    private let gravitationEnabledSwitch = UISwitch()
+    private let gravitationHapticsSwitch = UISwitch()
+    private let gravitationIntensitySlider = UISlider()
+    private let gravitationSensitivitySlider = UISlider()
+    private let gravitationIntensityLabel = UILabel()
+    private let gravitationSensitivityLabel = UILabel()
+    private let gravitationStatusLabel = UILabel()
 
     public init(context: AccountContext) {
         self.context = context
@@ -49,6 +57,8 @@ public final class S1lentGramAppearanceViewController: ViewController {
         // The native Telegram theme editor can change the active theme while this screen is underneath it.
         // Re-apply S1lentGram colors whenever this editor becomes visible again.
         self.appearance = self.store.load()
+        self.gravitationSettings = S1lentGramGravitationShakeController.shared.currentSettings()
+        self.syncGravitationControls()
         self.syncSliders()
         self.updatePreview()
         self.applyTelegramTheme()
@@ -94,6 +104,53 @@ public final class S1lentGramAppearanceViewController: ViewController {
         description.font = .systemFont(ofSize: 14)
         description.numberOfLines = 0
         content.addArrangedSubview(description)
+
+        content.addArrangedSubview(self.sectionTitle("Gravitation Shake"))
+
+        let gravitationDescription = UILabel()
+        gravitationDescription.text = "Встряхни iPhone, чтобы интерфейс плавно сместился и вернулся на место. Эффект работает во всём приложении."
+        gravitationDescription.textColor = UIColor(white: 0.68, alpha: 1)
+        gravitationDescription.font = .systemFont(ofSize: 13)
+        gravitationDescription.numberOfLines = 0
+        content.addArrangedSubview(gravitationDescription)
+
+        content.addArrangedSubview(self.gravitationToggleRow(title: "Включить эффект", toggle: self.gravitationEnabledSwitch))
+        content.addArrangedSubview(self.gravitationToggleRow(title: "Тактильный отклик", toggle: self.gravitationHapticsSwitch))
+
+        self.gravitationIntensityLabel.textColor = UIColor(white: 0.8, alpha: 1)
+        self.gravitationIntensityLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        content.addArrangedSubview(self.gravitationIntensityLabel)
+        self.gravitationIntensitySlider.minimumValue = 0.2
+        self.gravitationIntensitySlider.maximumValue = 1.0
+        self.gravitationIntensitySlider.addTarget(self, action: #selector(self.gravitationSettingsChanged), for: .valueChanged)
+        content.addArrangedSubview(self.gravitationIntensitySlider)
+
+        self.gravitationSensitivityLabel.textColor = UIColor(white: 0.8, alpha: 1)
+        self.gravitationSensitivityLabel.font = .systemFont(ofSize: 13, weight: .medium)
+        content.addArrangedSubview(self.gravitationSensitivityLabel)
+        self.gravitationSensitivitySlider.minimumValue = 0.45
+        self.gravitationSensitivitySlider.maximumValue = 1.8
+        self.gravitationSensitivitySlider.addTarget(self, action: #selector(self.gravitationSettingsChanged), for: .valueChanged)
+        content.addArrangedSubview(self.gravitationSensitivitySlider)
+
+        let gravitationPreview = UIButton(type: .system)
+        gravitationPreview.setTitle("Проверить эффект", for: .normal)
+        gravitationPreview.setTitleColor(.white, for: .normal)
+        gravitationPreview.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        gravitationPreview.backgroundColor = self.appearance.uiAccentColor
+        gravitationPreview.layer.cornerRadius = 11
+        gravitationPreview.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        gravitationPreview.addTarget(self, action: #selector(self.previewGravitationShake), for: .touchUpInside)
+        content.addArrangedSubview(gravitationPreview)
+
+        self.gravitationStatusLabel.textColor = UIColor(white: 0.62, alpha: 1)
+        self.gravitationStatusLabel.font = .systemFont(ofSize: 12)
+        self.gravitationStatusLabel.numberOfLines = 0
+        content.addArrangedSubview(self.gravitationStatusLabel)
+
+        self.gravitationEnabledSwitch.addTarget(self, action: #selector(self.gravitationSettingsChanged), for: .valueChanged)
+        self.gravitationHapticsSwitch.addTarget(self, action: #selector(self.gravitationSettingsChanged), for: .valueChanged)
+        self.syncGravitationControls()
 
         let nativeThemeHint = UILabel()
         nativeThemeHint.text = "Цвета текста, списков и остальных панелей настраиваются во встроенном редакторе темы Telegram ниже."
@@ -335,6 +392,46 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.backgroundEndBlueSlider.addTarget(self, action: #selector(self.backgroundEndRGBChanged), for: .valueChanged)
         self.syncSliders()
         self.updatePreview()
+    }
+
+    private func gravitationToggleRow(title: String, toggle: UISwitch) -> UIView {
+        let row = UIStackView()
+        row.axis = .horizontal
+        row.alignment = .center
+        row.distribution = .equalSpacing
+        let label = UILabel()
+        label.text = title
+        label.textColor = UIColor(white: 0.86, alpha: 1)
+        label.font = .systemFont(ofSize: 14)
+        row.addArrangedSubview(label)
+        row.addArrangedSubview(toggle)
+        return row
+    }
+
+    private func syncGravitationControls() {
+        self.gravitationEnabledSwitch.isOn = self.gravitationSettings.enabled
+        self.gravitationHapticsSwitch.isOn = self.gravitationSettings.hapticsEnabled
+        self.gravitationIntensitySlider.value = Float(self.gravitationSettings.intensity)
+        self.gravitationSensitivitySlider.value = Float(self.gravitationSettings.sensitivity)
+        self.gravitationIntensityLabel.text = String(format: "Сила эффекта: %d%%", Int((self.gravitationSettings.intensity * 100.0).rounded()))
+        self.gravitationSensitivityLabel.text = String(format: "Чувствительность: %.2f g", self.gravitationSettings.sensitivity)
+        self.gravitationStatusLabel.text = self.gravitationSettings.enabled
+            ? "Готово — встряхни iPhone, чтобы запустить анимацию."
+            : "Эффект отключён. Предпросмотр доступен в любое время."
+    }
+
+    @objc private func gravitationSettingsChanged() {
+        self.gravitationSettings.enabled = self.gravitationEnabledSwitch.isOn
+        self.gravitationSettings.hapticsEnabled = self.gravitationHapticsSwitch.isOn
+        self.gravitationSettings.intensity = Double(self.gravitationIntensitySlider.value)
+        self.gravitationSettings.sensitivity = Double(self.gravitationSensitivitySlider.value)
+        S1lentGramGravitationShakeController.shared.updateSettings(self.gravitationSettings)
+        self.syncGravitationControls()
+    }
+
+    @objc private func previewGravitationShake() {
+        S1lentGramGravitationShakeController.shared.preview()
+        self.gravitationStatusLabel.text = "Предпросмотр Gravitation Shake запущен."
     }
 
     private func sectionTitle(_ text: String) -> UILabel {

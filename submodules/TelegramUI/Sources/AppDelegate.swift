@@ -2170,6 +2170,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
     func handleWillResignActive() {
         S1lentGramPythonRuntime.dispatchAppEvent("pause")
+        S1lentGramGravitationShakeController.shared.pause()
         self.isActiveValue = false
         self.isActivePromise.set(false)
         self.clearNotificationsManager?.commitNow()
@@ -2280,6 +2281,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
 
     func handleDidBecomeActive() {
         S1lentGramPythonRuntime.dispatchAppEvent("resume")
+        S1lentGramGravitationShakeController.shared.attach(to: self.mainWindow.hostView.containerView)
         self.isInForegroundValue = true
         self.isInForegroundPromise.set(true)
         self.isActiveValue = true
