@@ -229,7 +229,8 @@ def registered_menu_items(menu_type=None):
         if instance is None:
             continue
         for item_id, item in instance._menu_items.items():
-            if menu_type is None or item.menu_type == menu_type:
+            current_type = getattr(item.menu_type, "value", str(item.menu_type))
+            if menu_type is None or current_type == menu_type:
                 items.append((plugin_id, item_id, item))
     items.sort(key=lambda entry: (-int(entry[2].priority), entry[0], entry[1]))
     return tuple(items)
