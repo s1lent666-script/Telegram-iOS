@@ -179,7 +179,7 @@ jobs:
               from s1lentgram_dependencies import (
                   DependencyError, parse_requirement, _satisfies,
                   _wheel_for_release, install_plugin_requirements,
-                  release_plugin_requirements, _marker_applies, _is_prerelease
+                  release_plugin_requirements, _marker_applies, _is_prerelease, _version_key
               )
               from types import SimpleNamespace
               import io
@@ -264,6 +264,8 @@ jobs:
                   raise SystemExit("iOS/macOS dependency marker was incorrectly enabled")
               if not _is_prerelease("1.0rc1") or _is_prerelease("1.0.0"):
                   raise SystemExit("Stable/pre-release version selection failed")
+              if not (_version_key("1.0a1") < _version_key("1.0b1") < _version_key("1.0rc1") < _version_key("1.0") < _version_key("1.0.post1")):
+                  raise SystemExit("PEP 440 release phase ordering failed")
               if parse_requirement("beautifulsoup4")[0] != "beautifulsoup4":
                   raise SystemExit("Unpinned package requirement parsing failed")
               try:
