@@ -91,6 +91,7 @@ public actor S1lentGramPluginRuntime {
 
     private var implementations: [String: any S1lentGramNativePlugin] = [:]
     private var activePluginIDs: Set<String> = []
+    private var activeContexts: [String: S1lentGramPluginContext] = [:]
 
     public init() {}
 
@@ -144,6 +145,7 @@ public actor S1lentGramPluginRuntime {
                     context: S1lentGramPluginContext(grantedCapabilities: effectiveGrants)
                 )
                 self.activePluginIDs.insert(id)
+                self.activeContexts[id] = S1lentGramPluginContext(grantedCapabilities: effectiveGrants)
                 started.append(id)
             } catch {
                 failed.append(id)
@@ -163,6 +165,7 @@ public actor S1lentGramPluginRuntime {
               let implementation = self.implementations[id] else {
             return
         }
+        self.activeContexts.removeValue(forKey: id)
         await implementation.stop()
     }
 
@@ -181,9 +184,9 @@ public actor S1lentGramPluginRuntime {
                   implementation.descriptor.requestedCapabilities.contains(.observeChatEvents) else {
                 continue
             }
-            let context = S1lentGramPluginContext(
-                grantedCapabilities: implementation.descriptor.requestedCapabilities
-            )
+            guard let context = self.activeContexts[id], context.has(.observeChatEvents) else {
+                continue
+            }
             await implementation.handle(event: event, context: context)
         }
     }
