@@ -253,6 +253,23 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         tableView.deselectRow(at: indexPath, animated: true)
     }
 
+    public func showEnablePrompt(forPluginID pluginID: String) {
+        guard let store = self.store else {
+            self.showImportError(ManagerError.storeUnavailable)
+            return
+        }
+        Task { @MainActor in
+            do {
+                guard let plugin = try await store.installedPlugins().first(where: { $0.manifest.id == pluginID }) else {
+                    throw S1lentGramPluginStore.StoreError.pluginNotFound
+                }
+                self.enablePlugin(plugin, store: store)
+            } catch {
+                self.showImportError(error)
+            }
+        }
+    }
+
     private func enablePlugin(
         _ plugin: S1lentGramPluginStore.InstalledPlugin,
         store: S1lentGramPluginStore
