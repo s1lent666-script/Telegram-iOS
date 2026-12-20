@@ -231,6 +231,24 @@ jobs:
               if setting_descriptors[1]["value"] != "Hello, {name}!":
                   raise SystemExit("Plugin settings default value was not exposed")
               update_plugin_setting("hello_world", "template", "Hi, {name}!")
+
+              settings_cache_source = """
+          from base_plugin import BasePlugin
+          from ui.settings import Switch
+          class SettingsCacheProbe(BasePlugin):
+              calls = 0
+              def create_settings(self):
+                  self.__class__.calls += 1
+                  return [Switch("enabled", "Enabled")]
+          """
+              cache_result = load_plugin("settings_cache_probe", settings_cache_source, ("python.execute",))
+              cache_instance = _loaded["settings_cache_probe"][1]
+              describe_plugin_settings("settings_cache_probe")
+              describe_plugin_settings("settings_cache_probe")
+              update_plugin_setting("settings_cache_probe", "enabled", True)
+              if cache_result["settings_count"] != 1 or cache_instance.__class__.calls != 1:
+                  raise SystemExit("Plugin settings descriptors were recreated instead of cached")
+              unload_plugin("settings_cache_probe")
               if instance.get_setting("template") != "Hi, {name}!":
                   raise SystemExit("Plugin setting update was not persisted")
               try:
