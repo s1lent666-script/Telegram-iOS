@@ -9,6 +9,9 @@ on:
       - ".github/workflows/python-runtime-smoke.yml"
       - "third-party/python-apple-support/**"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginSDK.swift"
+      - "submodules/SettingsUI/Sources/S1lentGram/PluginImporter.swift"
+      - "submodules/SettingsUI/Tests/S1lentGramPluginTests.swift"
+      - "examples/plugins/**"
 
 permissions:
   contents: read
@@ -165,13 +168,23 @@ jobs:
               import sys
               sys.path.insert(0, str(host_sdk))
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
+              from s1lentgram_runtime import load_plugin, unload_plugin, _loaded
+              from types import SimpleNamespace
               sample_plugin = Path("examples/plugins/hello_world.plugin").read_text(encoding="utf-8")
-              plugin_namespace = {
-                  "__plugin_id__": "sample.hello",
-                  "__plugin_permissions__": ("python.execute",),
-              }
-              exec(compile(sample_plugin, "<s1lentgram-plugin:sample.hello>", "exec"),
-                   plugin_namespace, plugin_namespace)
+              result = load_plugin("hello_world", sample_plugin, ("python.execute",))
+              if result["class_name"] != "HelloWorldPlugin":
+                  raise SystemExit("Exteragram BasePlugin subclass was not instantiated")
+              if result["settings_count"] != 2:
+                  raise SystemExit("Exteragram settings descriptors were not loaded")
+              if not any(hook[0] == "send_message" for hook in result["registered_hooks"]):
+                  raise SystemExit("Exteragram outgoing-message hook was not registered")
+              instance = _loaded["hello_world"][1]
+              params = SimpleNamespace(message=".hello Alice")
+              hook_result = instance.on_send_message_hook(0, params)
+              if params.message != "Hello, Alice!" or hook_result.strategy.value != "modify":
+                  raise SystemExit("Exteragram outgoing-message hook compatibility check failed")
+              if not unload_plugin("hello_world"):
+                  raise SystemExit("Exteragram plugin unload lifecycle failed")
               try:
                   PluginContext("sample.denied", frozenset()).require_permission("python.execute")
               except PluginPermissionError:
