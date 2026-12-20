@@ -9,6 +9,7 @@ import AccountContext
 import ContextUI
 import PeerInfoCommon
 import ProfileModel
+import SettingsUI
 
 /// Where a menu opens from: a header button (a reference source, as today's buttons), a row taken into the menu (an
 /// extracted source, as today's rows), a tab's list row (a node, K §1.3), a preview controller (the grid's long press,
@@ -212,7 +213,75 @@ final class ProfileMenuPresenter {
                 }
             }
         }
+
+        // Root profile menus expose profile-specific plugin actions; submenu entries remain native-only.
+        if controller == nil {
+            for command in S1lentGramPythonRuntime.registeredMenuDescriptors(menuType: "profile_action_menu") {
+                guard let pluginID = command["plugin_id"] as? String,
+                      let itemID = command["item_id"] as? String else {
+                    continue
+                }
+                let title = command["text"] as? String ?? "Команда плагина"
+                let subtitle = command["subtext"] as? String ?? ""
+                let displayTitle = subtitle.isEmpty ? title : "\(title) — \(subtitle)"
+                result.append(.action(ContextMenuActionItem(text: displayTitle, icon: { _ in
+                    return nil
+                }, action: { [weak self] _, dismiss in
+                    dismiss(.dismissWithoutContent)
+                    self?.performS1lentGramProfilePluginCommand(pluginID: pluginID, itemID: itemID, title: title)
+                })))
+            }
+        }
         return result
+    }
+
+    private func performS1lentGramProfilePluginCommand(pluginID: String, itemID: String, title: String) {
+        do {
+            let context: [String: Any] = [
+                "peer_id": self.environment.userPeer?.id.toInt64() ?? 0,
+                "peer_title": self.peerName
+            ]
+            let result = try S1lentGramPythonRuntime.invokePluginMenuItem(
+                pluginID: pluginID,
+                itemID: itemID,
+                context: context
+            )
+            if let result, let data = result.data(using: .utf8),
+               let value = try? JSONSerialization.jsonObject(with: data),
+               let action = value as? [String: Any],
+               action["__s1lentgram_native_action__"] is String {
+                guard let permissionStore = try? S1lentGramPluginPermissionStore(),
+                      let presenter = self.environment.viewController else {
+                    return
+                }
+                S1lentGramNativeActionExecutor.execute(
+                    action,
+                    pluginID: pluginID,
+                    permissionStore: permissionStore,
+                    presenter: presenter,
+                    fallbackTitle: title
+                )
+                return
+            }
+            let displayText: String
+            if let result, let data = result.data(using: .utf8),
+               let value = try? JSONSerialization.jsonObject(with: data) {
+                displayText = (value as? String) ?? String(describing: value)
+            } else {
+                displayText = result ?? "Команда выполнена."
+            }
+            let alert = UIAlertController(title: title, message: displayText, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "ОК", style: .default))
+            self.environment.viewController?.present(alert, animated: true)
+        } catch {
+            let alert = UIAlertController(
+                title: "Ошибка команды плагина",
+                message: String(describing: error),
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "ОК", style: .default))
+            self.environment.viewController?.present(alert, animated: true)
+        }
     }
 
     /// Today's tip above a menu (`PeerInfoScreenOpenPhone`: the anonymous number's, whose link opens its collectible).
