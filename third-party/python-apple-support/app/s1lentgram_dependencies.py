@@ -297,13 +297,18 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
         installed_files = _safe_extract_wheel(wheel_data, staging)
         packages_dir = root / "site-packages"
         packages_dir.mkdir(parents=True, exist_ok=True)
-        for child in staging.iterdir():
-            target = packages_dir / child.name
+        for file_name in installed_files:
+            relative = PurePosixPath(file_name)
+            staged_file = staging.joinpath(*relative.parts)
+            target = packages_dir.joinpath(*relative.parts)
+            target.parent.mkdir(parents=True, exist_ok=True)
             if target.exists():
-                if target.is_dir(): shutil.rmtree(target)
-                else: target.unlink()
-            shutil.move(str(child), str(target))
-        staging.rmdir()
+                if not target.is_file() or hashlib.sha256(target.read_bytes()).digest() != hashlib.sha256(staged_file.read_bytes()).digest():
+                    raise DependencyError("Package file conflict: " + file_name)
+                staged_file.unlink()
+            else:
+                shutil.move(str(staged_file), str(target))
+        shutil.rmtree(staging, ignore_errors=True)
 
         state["packages"][name] = {
             "version": version,
