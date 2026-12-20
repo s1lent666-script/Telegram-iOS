@@ -84,6 +84,13 @@ public final class S1lentGramAppearanceViewController: ViewController {
         description.numberOfLines = 0
         content.addArrangedSubview(description)
 
+        let nativeThemeHint = UILabel()
+        nativeThemeHint.text = "Цвета текста, списков и остальных панелей настраиваются во встроенном редакторе темы Telegram ниже."
+        nativeThemeHint.textColor = UIColor(white: 0.58, alpha: 1)
+        nativeThemeHint.font = .systemFont(ofSize: 12)
+        nativeThemeHint.numberOfLines = 0
+        content.addArrangedSubview(nativeThemeHint)
+
         self.previewCard.backgroundColor = UIColor(red: 0.09, green: 0.10, blue: 0.14, alpha: 1)
         self.previewCard.layer.cornerRadius = 18
         self.previewCard.layer.borderWidth = 1
