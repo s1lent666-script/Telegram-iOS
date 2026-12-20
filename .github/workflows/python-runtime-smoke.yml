@@ -21,6 +21,7 @@ on:
       - "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift"
       - "submodules/TelegramUI/Sources/ChatController.swift"
       - "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
+      - "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMenuPresenter.swift"
       - "submodules/TelegramCore/Sources/Network/Network.swift"
       - "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift"
       - "submodules/TelegramCore/Sources/State/AccountStateManager.swift"
@@ -681,6 +682,7 @@ jobs:
                       "-sdk", sdk,
                       "submodules/TelegramUI/Sources/ChatController.swift",
                       "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift",
+                      "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMenuPresenter.swift",
                       "submodules/TelegramUI/Sources/AppDelegate.swift",
                       "submodules/TelegramCore/Sources/Network/Network.swift",
                       "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift",
