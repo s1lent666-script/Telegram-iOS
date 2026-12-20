@@ -104,6 +104,37 @@ final class S1lentGramPluginTests: XCTestCase {
 
 
 
+    func testPermissionStorePersistsAndRevokesCapabilityGrants() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginPermissionStore(directory: directory)
+        try await store.setGrantedCapabilities([.readProfile, .observeChatEvents], for: "sample.plugin")
+
+        let reopenedStore = try S1lentGramPluginPermissionStore(directory: directory)
+        let restored = try await reopenedStore.grantedCapabilities(for: "sample.plugin")
+        XCTAssertEqual(restored, [.readProfile, .observeChatEvents])
+
+        try await reopenedStore.revokeAll(for: "sample.plugin")
+        let revoked = try await store.grantedCapabilities(for: "sample.plugin")
+        XCTAssertTrue(revoked.isEmpty)
+    }
+
+    func testPermissionStoreRejectsUnsafePluginIdentifiers() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginPermissionStore(directory: directory)
+        do {
+            try await store.setGrantedCapabilities([.readProfile], for: "../outside")
+            XCTFail("Expected invalid plugin identifier rejection")
+        } catch S1lentGramPluginPermissionStore.StoreError.invalidPluginIdentifier {
+            // Expected.
+        }
+    }
+
     private actor RuntimeTestPlugin: S1lentGramNativePlugin {
         let descriptor = S1lentGramPluginDescriptor(
             identifier: "sample.plugin",
