@@ -1,0 +1,33 @@
+name: Prepare S1lentGram app icon
+on:
+  push:
+    branches:
+      - s1lentgram/plugin-foundation
+    paths:
+      - "Telegram/Telegram-iOS/AppIcons.xcassets/S1lentGramLogo.imageset/S1lentGramLogo.PNG"
+      - "scripts/resize_s1lentgram_app_icon.py"
+      - ".github/workflows/resize-s1lentgram-app-icon.yml"
+permissions:
+  contents: write
+jobs:
+  resize-icon:
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: s1lentgram/plugin-foundation
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Pillow
+        run: python -m pip install --disable-pip-version-check pillow
+      - name: Resize and validate the original logo
+        run: python scripts/resize_s1lentgram_app_icon.py
+      - name: Commit the verified 1024px icon
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/S1lentGramAppIcon.png
+          git commit -m "Generate 1024px S1lentGram app icon [skip ci]" || exit 0
+          git push origin HEAD:s1lentgram/plugin-foundation
