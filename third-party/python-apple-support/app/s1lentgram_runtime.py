@@ -1,4 +1,4 @@
-"""Lifecycle loader and hook dispatcher for Exteragram-style Python plugins on iOS."""
+"""Lifecycle loader and dispatchers for send, request, update, and app-event hooks on iOS."""
 import re
 import sys
 import types
