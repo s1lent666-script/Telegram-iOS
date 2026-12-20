@@ -9201,10 +9201,41 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
         return .single(false)
     }
     
-    func sendMessages(_ messages: [EnqueueMessage], media: Bool = false, postpone: Bool = false, commit: Bool = false, presentSchedulePickerInOverlay: Bool = false) {
+    func sendMessages(_ messages: [EnqueueMessage], media: Bool = false, postpone: Bool = false, commit: Bool = false, presentSchedulePickerInOverlay: Bool = false, pluginsProcessed: Bool = false) {
         if case let .customChatContents(customChatContents) = self.subject {
             customChatContents.enqueueMessages(messages: messages)
             return
+        }
+
+        var messages = messages
+        if !pluginsProcessed {
+            for index in messages.indices {
+                guard case let .message(text, attributes, inlineStickers, mediaReference, threadId, replyToMessageId, replyToStoryId, localGroupingKey, correlationId, bubbleUpEmojiOrStickersets) = messages[index],
+                      !text.isEmpty else {
+                    continue
+                }
+                let hookResult = S1lentGramPythonRuntime.dispatchOutgoingMessage(account: 0, message: text)
+                if hookResult.cancelled {
+                    return
+                }
+                if hookResult.message != text {
+                    let updatedAttributes = attributes.filter {
+                        !($0 is TextEntitiesMessageAttribute) && !($0 is RichTextMessageAttribute)
+                    }
+                    messages[index] = .message(
+                        text: hookResult.message,
+                        attributes: updatedAttributes,
+                        inlineStickers: inlineStickers,
+                        mediaReference: mediaReference,
+                        threadId: threadId,
+                        replyToMessageId: replyToMessageId,
+                        replyToStoryId: replyToStoryId,
+                        localGroupingKey: localGroupingKey,
+                        correlationId: correlationId,
+                        bubbleUpEmojiOrStickersets: bubbleUpEmojiOrStickersets
+                    )
+                }
+            }
         }
         self.companionNoteOutgoing(messages)
         
@@ -9264,7 +9295,7 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             } else {
                 self.presentScheduleTimePicker(style: media ? .media : .default, dismissByTapOutside: false, presentInOverlay: presentSchedulePickerInOverlay, completion: { [weak self] result in
                     if let strongSelf = self {
-                        strongSelf.sendMessages(strongSelf.transformEnqueueMessages(messages, silentPosting: result.silentPosting, scheduleTime: result.time, repeatPeriod: result.repeatPeriod, postpone: postpone), commit: true)
+                        strongSelf.sendMessages(strongSelf.transformEnqueueMessages(messages, silentPosting: result.silentPosting, scheduleTime: result.time, repeatPeriod: result.repeatPeriod, postpone: postpone), commit: true, pluginsProcessed: true)
                     }
                 })
             }
