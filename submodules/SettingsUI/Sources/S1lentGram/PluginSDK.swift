@@ -366,6 +366,78 @@ public actor S1lentGramPythonRuntime {
         #endif
     }
 
+    /// Returns menu items registered by a loaded Python plugin.
+    public static func menuDescriptors(pluginID: String) -> [[String: Any]] {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else { return [] }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let encodedID = Data(pluginID.utf8).base64EncodedString()
+        let script = """
+        import base64 as _s1lentgram_base64
+        import json as _s1lentgram_json
+        import s1lentgram_runtime as _s1lentgram_runtime
+        _s1lentgram_menu_id = _s1lentgram_base64.b64decode('\(encodedID)').decode('utf-8')
+        _s1lentgram_menu_json = _s1lentgram_json.dumps(
+            _s1lentgram_runtime.describe_plugin_menu_items(_s1lentgram_menu_id),
+            ensure_ascii=False,
+        )
+        """
+        let status = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        guard status == 0,
+              let mainModule = "__main__".withCString({ PyImport_AddModule($0) }),
+              let globals = PyModule_GetDict(mainModule),
+              let outputObject = "_s1lentgram_menu_json".withCString({ PyDict_GetItemString(globals, $0) }),
+              let outputPointer = PyUnicode_AsUTF8(outputObject),
+              let data = String(cString: outputPointer).data(using: .utf8),
+              let descriptors = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else {
+            return []
+        }
+        return descriptors
+        #else
+        return []
+        #endif
+    }
+
+    /// Invokes one Python menu action and returns an optional text result.
+    public static func invokePluginMenuItem(pluginID: String, itemID: String) throws -> String? {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else {
+            throw RuntimeError.interpreterNotEmbedded
+        }
+        let encodedID = Data(pluginID.utf8).base64EncodedString()
+        let encodedItemID = Data(itemID.utf8).base64EncodedString()
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let script = """
+        import base64 as _s1lentgram_base64
+        import json as _s1lentgram_json
+        import s1lentgram_runtime as _s1lentgram_runtime
+        _s1lentgram_menu_plugin_id = _s1lentgram_base64.b64decode('\(encodedID)').decode('utf-8')
+        _s1lentgram_menu_item_id = _s1lentgram_base64.b64decode('\(encodedItemID)').decode('utf-8')
+        _s1lentgram_menu_result = _s1lentgram_runtime.dispatch_menu_item(
+            _s1lentgram_menu_plugin_id, _s1lentgram_menu_item_id
+        )
+        _s1lentgram_menu_result_json = _s1lentgram_json.dumps(
+            None if _s1lentgram_menu_result is None else str(_s1lentgram_menu_result),
+            ensure_ascii=False,
+        )
+        """
+        let status = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        guard status == 0,
+              let mainModule = "__main__".withCString({ PyImport_AddModule($0) }),
+              let globals = PyModule_GetDict(mainModule),
+              let outputObject = "_s1lentgram_menu_result_json".withCString({ PyDict_GetItemString(globals, $0) }),
+              let outputPointer = PyUnicode_AsUTF8(outputObject),
+              let data = String(cString: outputPointer).data(using: .utf8) else {
+            throw RuntimeError.executionFailed(status)
+        }
+        return (try? JSONSerialization.jsonObject(with: data)) as? String
+        #else
+        throw RuntimeError.interpreterNotEmbedded
+        #endif
+    }
+
     /// Persists one declared plugin setting and invokes its optional on_change callback.
     public static func updatePluginSetting(pluginID: String, key: String, value: Any) throws {
         #if canImport(Python)
