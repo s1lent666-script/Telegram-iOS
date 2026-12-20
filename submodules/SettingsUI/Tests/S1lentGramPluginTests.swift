@@ -91,6 +91,7 @@ final class S1lentGramPluginTests: XCTestCase {
             originalFileName: "sample.plugin"
         )
         XCTAssertFalse(installed.isEnabled)
+        XCTAssertEqual(try await store.source(for: installed.manifest.id), self.validPlugin)
 
         try await store.setEnabled(true, id: installed.manifest.id)
         let enabled = try await store.installedPlugins()
@@ -361,6 +362,61 @@ final class S1lentGramPluginTests: XCTestCase {
         )
     }
 
+
+    func testPythonRuntimeRejectsDisabledInstalledPlugin() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginStore(directory: directory)
+        let permissionStore = try S1lentGramPluginPermissionStore(directory: directory)
+        let source = self.validPlugin + "\n__permissions__ = \"python.execute\""
+        let installed = try await store.install(
+            data: Data(source.utf8),
+            originalFileName: "sample.plugin"
+        )
+        try await permissionStore.setGrantedCapabilities([.executePython], for: installed.manifest.id)
+
+        let runtime = S1lentGramPythonRuntime()
+        do {
+            try await runtime.executeInstalledPlugin(
+                pluginID: installed.manifest.id,
+                from: store,
+                permissionStore: permissionStore
+            )
+            XCTFail("Expected disabled plugin to be rejected")
+        } catch S1lentGramPythonRuntime.RuntimeError.pluginNotEnabled {
+            // Expected: granting permission does not automatically enable a plugin.
+        }
+    }
+
+    func testPythonRuntimeRequiresAllDeclaredGrants() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginStore(directory: directory)
+        let permissionStore = try S1lentGramPluginPermissionStore(directory: directory)
+        let source = self.validPlugin + "\n__permissions__ = \"python.execute, profile.read\""
+        let installed = try await store.install(
+            data: Data(source.utf8),
+            originalFileName: "sample.plugin"
+        )
+        try await store.setEnabled(true, id: installed.manifest.id)
+        try await permissionStore.setGrantedCapabilities([.executePython], for: installed.manifest.id)
+
+        let runtime = S1lentGramPythonRuntime()
+        do {
+            try await runtime.executeInstalledPlugin(
+                pluginID: installed.manifest.id,
+                from: store,
+                permissionStore: permissionStore
+            )
+            XCTFail("Expected missing declared grant to be rejected")
+        } catch S1lentGramPythonRuntime.RuntimeError.permissionDenied {
+            // Expected: every capability declared in the manifest must be granted.
+        }
+    }
 
     func testPythonRuntimeRequiresExplicitExecutionPermission() async throws {
         let runtime = S1lentGramPythonRuntime()
