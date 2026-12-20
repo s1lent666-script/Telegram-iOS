@@ -6128,7 +6128,29 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                             f(.dismissWithoutContent)
                             self?.interfaceInteraction?.beginMessageSearch(.everything, "")
                         })))
-                                                
+
+                        for menuType in ["chat_action_menu", "profile_action_menu"] {
+                            for command in S1lentGramPythonRuntime.registeredMenuDescriptors(menuType: menuType) {
+                                guard let pluginID = command["plugin_id"] as? String,
+                                      let itemID = command["item_id"] as? String else {
+                                    continue
+                                }
+                                let title = command["text"] as? String ?? "Команда плагина"
+                                let subtitle = command["subtext"] as? String ?? ""
+                                let displayTitle = subtitle.isEmpty ? title : "\(title) — \(subtitle)"
+                                items.append(.action(ContextMenuActionItem(text: displayTitle, icon: { _ in
+                                    return nil
+                                }, action: { [weak self] _, dismiss in
+                                    dismiss(.dismissWithoutContent)
+                                    self?.performS1lentGramPluginMenuCommand(
+                                        pluginID: pluginID,
+                                        itemID: itemID,
+                                        title: title
+                                    )
+                                })))
+                            }
+                        }
+
                         return items
                     }
                 case let .replyThread(message):
