@@ -23,6 +23,7 @@ on:
       - "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
       - "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMenuPresenter.swift"
       - "submodules/TelegramCore/Sources/Network/Network.swift"
+      - "submodules/TelegramCore/Sources/Network/NetworkRequestGate.swift"
       - "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift"
       - "submodules/TelegramCore/Sources/State/AccountStateManager.swift"
       - "submodules/TelegramCore/Sources/State/Sync/UpdateInterpreter.swift"
@@ -685,6 +686,7 @@ jobs:
                       "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Actions/ProfileMenuPresenter.swift",
                       "submodules/TelegramUI/Sources/AppDelegate.swift",
                       "submodules/TelegramCore/Sources/Network/Network.swift",
+                      "submodules/TelegramCore/Sources/Network/NetworkRequestGate.swift",
                       "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift",
                       "submodules/TelegramCore/Sources/State/AccountStateManager.swift",
                       "submodules/TelegramCore/Sources/State/Sync/UpdateInterpreter.swift",
