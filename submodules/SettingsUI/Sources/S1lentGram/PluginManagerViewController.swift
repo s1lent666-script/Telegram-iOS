@@ -414,15 +414,6 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
 
     private func presentPluginSettings(for plugin: S1lentGramPluginStore.InstalledPlugin) {
         let descriptors = S1lentGramPythonRuntime.settingsDescriptors(pluginID: plugin.manifest.id)
-        guard !descriptors.isEmpty else {
-            self.showImportError(NSError(
-                domain: "S1lentGramPluginSettings",
-                code: 2,
-                userInfo: [NSLocalizedDescriptionKey: "У этого плагина нет доступных настроек или он не предоставляет поддерживаемые элементы."]
-            ))
-            return
-        }
-
         let staticText = descriptors.compactMap { item -> String? in
             let type = item["type"] as? String ?? ""
             let title = item["text"] as? String ?? ""
@@ -442,7 +433,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         }
         let alert = UIAlertController(
             title: "Настройки · \(plugin.manifest.name)",
-            message: staticText.isEmpty ? nil : staticText.joined(separator: "\\n"),
+            message: staticText.isEmpty ? "У плагина нет дополнительных настроек." : staticText.joined(separator: "\\n"),
             preferredStyle: .actionSheet
         )
         for item in descriptors {
@@ -479,12 +470,43 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 continue
             }
         }
+        alert.addAction(UIAlertAction(title: "Отозвать все разрешения", style: .destructive) { _ in
+            self.revokePluginPermissions(plugin)
+        })
         alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel))
         if let popover = alert.popoverPresentationController {
             popover.sourceView = self.view
             popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1.0, height: 1.0)
         }
         self.present(alert, animated: true)
+    }
+
+    private func revokePluginPermissions(_ plugin: S1lentGramPluginStore.InstalledPlugin) {
+        guard let store = self.store, let permissionStore = self.permissionStore else {
+            self.showImportError(ManagerError.permissionStoreUnavailable)
+            return
+        }
+        let confirmation = UIAlertController(
+            title: "Отозвать разрешения?",
+            message: "«\(plugin.manifest.name)» будет выключен, а все выданные ему разрешения удалены.",
+            preferredStyle: .alert
+        )
+        confirmation.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in
+            self.presentPluginSettings(for: plugin)
+        })
+        confirmation.addAction(UIAlertAction(title: "Отозвать", style: .destructive) { _ in
+            Task {
+                do {
+                    try await S1lentGramPythonRuntime.shared.unloadPlugin(id: plugin.manifest.id)
+                    try await store.setEnabled(false, id: plugin.manifest.id)
+                    try await permissionStore.revokeAll(for: plugin.manifest.id)
+                    self.reloadPlugins()
+                } catch {
+                    self.showImportError(error)
+                }
+            }
+        })
+        self.present(confirmation, animated: true)
     }
 
     private func savePluginSetting(_ plugin: S1lentGramPluginStore.InstalledPlugin, key: String, value: Any) {
