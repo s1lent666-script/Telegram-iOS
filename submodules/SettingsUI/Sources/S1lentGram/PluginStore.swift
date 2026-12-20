@@ -8,7 +8,7 @@ public actor S1lentGramPluginStore {
         public let fileName: String
     }
 
-    public enum StoreError: Error { case duplicateIdentifier, pluginNotFound, invalidIdentifier, applicationSupportUnavailable }
+    public enum StoreError: Error { case duplicateIdentifier, pluginNotFound, invalidIdentifier, applicationSupportUnavailable, sourceUnavailable, sourceTooLarge }
 
     private let directory: URL
     private let encoder = JSONEncoder()
@@ -50,6 +50,27 @@ public actor S1lentGramPluginStore {
             throw error
         }
         return record
+    }
+
+    /// Returns the original imported source only for an installed plugin ID.
+    /// Source is read as UTF-8 and bounded again before it reaches the interpreter.
+    public func source(for id: String) throws -> String {
+        try validateIdentifier(id)
+        guard (try installedPlugins()).contains(where: { $0.manifest.id == id }) else {
+            throw StoreError.pluginNotFound
+        }
+        let sourceURL = directory.appendingPathComponent(id + ".plugin")
+        guard FileManager.default.fileExists(atPath: sourceURL.path) else {
+            throw StoreError.sourceUnavailable
+        }
+        let data = try Data(contentsOf: sourceURL)
+        guard data.count <= S1lentGramPluginImporter.maximumFileSize else {
+            throw StoreError.sourceTooLarge
+        }
+        guard let source = String(data: data, encoding: .utf8), !source.contains("\\u{0}") else {
+            throw StoreError.sourceUnavailable
+        }
+        return source
     }
 
     private func validateIdentifier(_ id: String) throws {
