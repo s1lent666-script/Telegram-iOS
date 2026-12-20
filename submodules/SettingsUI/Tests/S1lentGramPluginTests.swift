@@ -220,6 +220,39 @@ final class S1lentGramPluginTests: XCTestCase {
         XCTAssertTrue(activeIDs.isEmpty)
     }
 
+    func testRuntimeLoadsPersistedPermissionsBeforeActivation() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginStore(directory: directory)
+        let permissionStore = try S1lentGramPluginPermissionStore(directory: directory)
+        let installed = try await store.install(
+            data: Data(self.validPlugin.utf8),
+            originalFileName: "sample.plugin"
+        )
+        try await store.setEnabled(true, id: installed.manifest.id)
+
+        let plugin = RuntimeTestPlugin()
+        let runtime = S1lentGramPluginRuntime()
+        try await runtime.register(plugin)
+
+        let denied = try await runtime.activateEnabledPlugins(
+            from: store,
+            permissionStore: permissionStore
+        )
+        XCTAssertEqual(denied.missingPermissions, ["sample.plugin"])
+
+        try await permissionStore.setGrantedCapabilities([.observeChatEvents], for: "sample.plugin")
+        let allowed = try await runtime.activateEnabledPlugins(
+            from: store,
+            permissionStore: permissionStore
+        )
+        XCTAssertEqual(allowed.started, ["sample.plugin"])
+        let state = await plugin.state()
+        XCTAssertTrue(state.0)
+    }
+
     func testPluginContextGrantsOnlyExplicitCapabilities() {
         let context = S1lentGramPluginContext(grantedCapabilities: [.customizeAppearance])
         XCTAssertTrue(context.has(.customizeAppearance))
