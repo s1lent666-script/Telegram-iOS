@@ -199,7 +199,8 @@ jobs:
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
               from s1lentgram_runtime import (
                   load_plugin, unload_plugin, dispatch_send_message,
-                  dispatch_update, dispatch_updates, dispatch_app_event, _loaded
+                  dispatch_update, dispatch_updates, dispatch_app_event,
+                  describe_plugin_settings, update_plugin_setting, _loaded
               )
               from base_plugin import BasePlugin, HookResult, HookStrategy
               from s1lentgram_dependencies import (
@@ -219,6 +220,19 @@ jobs:
               if not any(hook[0] == "send_message" for hook in result["registered_hooks"]):
                   raise SystemExit("Exteragram outgoing-message hook was not registered")
               instance = _loaded["hello_world"][1]
+              setting_descriptors = describe_plugin_settings("hello_world")
+              if len(setting_descriptors) != 2 or setting_descriptors[1]["type"] != "input":
+                  raise SystemExit("Plugin settings descriptors were not exported for the iOS host")
+              if setting_descriptors[1]["value"] != "Hello, {name}!":
+                  raise SystemExit("Plugin settings default value was not exposed")
+              update_plugin_setting("hello_world", "template", "Hi, {name}!")
+              if instance.get_setting("template") != "Hi, {name}!":
+                  raise SystemExit("Plugin setting update was not persisted")
+              try:
+                  update_plugin_setting("hello_world", "unknown", "bad")
+                  raise SystemExit("Undeclared plugin setting was accepted")
+              except KeyError:
+                  pass
               params = SimpleNamespace(message=".hello Alice")
               hook_result = dispatch_send_message(0, params)
               if params.message != "Hello, Alice!" or hook_result.strategy.value != "modify":
