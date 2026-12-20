@@ -74,6 +74,14 @@ final class NetworkRequestGate {
     /// Hands `request` to `service`, or refuses it once the gate is closed (`EmptyDisposable`; it never completes). The
     /// engine gets a copy whose completion reaches `request` only if neither the caller nor the gate's close came first.
     func add(_ request: NetworkEngineRequest, to service: NetworkEngineRequestService) -> Disposable {
+        // Do not invoke user plugin code after this account's request gate has closed.
+        self.lock.lock()
+        let alreadyClosed = self.isClosed
+        self.lock.unlock()
+        if alreadyClosed {
+            return EmptyDisposable
+        }
+
         // Every account RPC, including launch batches and worker requests, passes through this gate.
         // Only requests with wrapped Telegram API function metadata are exposed to plugin hooks.
         let requestName = (request.shortMetadata as? WrappedRequestShortMetadata)?.functionName
