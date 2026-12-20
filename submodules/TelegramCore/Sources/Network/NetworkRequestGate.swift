@@ -11,6 +11,11 @@ import MtProtoKit
 /// waiting for an authorization export) kept detached work alive, and with it the `Network`, which that work captures, and
 /// the account's Postbox, until the process ended.
 final class NetworkRequestGate {
+    private let accountId: Int64
+
+    init(accountId: Int64) {
+        self.accountId = accountId
+    }
     /// The error a request pending when the gate closed fails with.
     static let closedError: MTRpcError = MTRpcError(errorCode: 400, errorDescription: "ACCOUNT_REMOVED")
 
@@ -87,7 +92,7 @@ final class NetworkRequestGate {
         let requestName = (request.shortMetadata as? WrappedRequestShortMetadata)?.functionName
         let decision: S1lentGramCorePluginHooks.RequestDecision
         if let requestName {
-            decision = S1lentGramCorePluginHooks.beforeRequest(name: requestName, payload: request.payload)
+            decision = S1lentGramCorePluginHooks.beforeRequest(account: self.accountId, name: requestName, payload: request.payload)
         } else {
             decision = S1lentGramCorePluginHooks.RequestDecision()
         }
@@ -103,6 +108,7 @@ final class NetworkRequestGate {
         let entry = Entry(fail: {
             if let requestName {
                 _ = S1lentGramCorePluginHooks.afterRequest(
+                    account: self.accountId,
                     name: requestName,
                     payload: nil,
                     error: String(describing: NetworkRequestGate.closedError)
@@ -129,7 +135,7 @@ final class NetworkRequestGate {
                 guard let requestName else {
                     return request.parse(response)
                 }
-                let responsePayload = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: response, error: nil) ?? response
+                let responsePayload = S1lentGramCorePluginHooks.afterRequest(account: self.accountId, name: requestName, payload: response, error: nil) ?? response
                 return request.parse(responsePayload)
             },
             options: request.options,
@@ -143,6 +149,7 @@ final class NetworkRequestGate {
                 if entry.claim().claimed {
                     if case let .failure(failure) = result, let requestName {
                         _ = S1lentGramCorePluginHooks.afterRequest(
+                            account: self.accountId,
                             name: requestName,
                             payload: nil,
                             error: String(describing: failure.error)
