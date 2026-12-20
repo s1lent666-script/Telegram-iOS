@@ -21,6 +21,8 @@ on:
       - "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift"
       - "submodules/TelegramUI/Sources/ChatController.swift"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
+      - "submodules/TelegramUI/Sources/SceneDelegate.swift"
+      - "Telegram/Telegram-iOS/Info.plist"
       - "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreenComponent.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginImporter.swift"
       - "submodules/SettingsUI/Tests/S1lentGramPluginTests.swift"
@@ -52,6 +54,9 @@ jobs:
           git add Telegram/Telegram-iOS/DefaultAppIcon.xcassets/AppIconLLC.appiconset/S1lentGramAppIcon.png
           git commit -m "Generate 1024px S1lentGram app icon [skip ci]" || true
           git push origin HEAD:s1lentgram/plugin-foundation || true
+
+      - name: Validate S1lentGram plugin file association
+        run: plutil -lint Telegram/Telegram-iOS/Info.plist
 
       - name: Download and verify official BeeWare CPython 3.11-b13
         env:
