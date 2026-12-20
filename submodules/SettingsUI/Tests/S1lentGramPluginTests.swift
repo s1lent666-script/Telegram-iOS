@@ -91,7 +91,8 @@ final class S1lentGramPluginTests: XCTestCase {
             originalFileName: "sample.plugin"
         )
         XCTAssertFalse(installed.isEnabled)
-        XCTAssertEqual(try await store.source(for: installed.manifest.id), self.validPlugin)
+        let restoredSource = try await store.source(for: installed.manifest.id)
+        XCTAssertEqual(restoredSource, self.validPlugin)
 
         try await store.setEnabled(true, id: installed.manifest.id)
         let enabled = try await store.installedPlugins()
