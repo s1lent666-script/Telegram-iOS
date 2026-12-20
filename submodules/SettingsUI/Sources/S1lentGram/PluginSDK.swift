@@ -393,6 +393,7 @@ public actor S1lentGramPythonRuntime {
         let script = """
         import s1lentgram_runtime as _s1lentgram_runtime
         import s1lentgram_dependencies as _s1lentgram_dependencies
+        _s1lentgram_runtime.dispatch_app_event("stop", '\(id)')
         _s1lentgram_runtime.unload_plugin('\(id)')
         _s1lentgram_dependencies.release_plugin_requirements('\(id)')
         """
@@ -458,6 +459,7 @@ public actor S1lentGramPythonRuntime {
             _s1lentgram_source,
             _s1lentgram_permissions,
         )
+        _s1lentgram_runtime.dispatch_app_event("start", _s1lentgram_plugin_id)
         """
         let status = bootstrap.withCString { sourcePointer in
             PyRun_SimpleStringFlags(sourcePointer, nil)
