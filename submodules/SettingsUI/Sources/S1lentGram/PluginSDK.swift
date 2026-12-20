@@ -389,7 +389,12 @@ public actor S1lentGramPythonRuntime {
         guard Py_IsInitialized() != 0 else { return }
         let gilState = PyGILState_Ensure()
         defer { PyGILState_Release(gilState) }
-        let script = "import s1lentgram_runtime as _s1lentgram_runtime\n_s1lentgram_runtime.unload_plugin('" + id + "')"
+        let script = """
+        import s1lentgram_runtime as _s1lentgram_runtime
+        import s1lentgram_dependencies as _s1lentgram_dependencies
+        _s1lentgram_runtime.unload_plugin('\(id)')
+        _s1lentgram_dependencies.release_plugin_requirements('\(id)')
+        """
         let status = script.withCString { pointer in
             PyRun_SimpleStringFlags(pointer, nil)
         }
@@ -435,9 +440,13 @@ public actor S1lentGramPythonRuntime {
         let bootstrap = """
         import base64 as _s1lentgram_base64
         import s1lentgram_runtime as _s1lentgram_runtime
+        import s1lentgram_dependencies as _s1lentgram_dependencies
         _s1lentgram_plugin_id = '\(pluginID)'
         _s1lentgram_permissions = \(permissionLiteral)
         _s1lentgram_source = _s1lentgram_base64.b64decode('\(sourceBase64)').decode('utf-8')
+        _s1lentgram_dependencies.install_plugin_requirements(
+            _s1lentgram_plugin_id, _s1lentgram_source
+        )
         _s1lentgram_runtime.load_plugin(
             _s1lentgram_plugin_id,
             _s1lentgram_source,
