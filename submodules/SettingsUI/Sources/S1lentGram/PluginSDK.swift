@@ -565,23 +565,29 @@ public actor S1lentGramPythonRuntime {
     }
 
     /// Invokes one Python menu action and returns an optional text result.
-    public static func invokePluginMenuItem(pluginID: String, itemID: String) throws -> String? {
+    public static func invokePluginMenuItem(pluginID: String, itemID: String, context: [String: Any] = [:]) throws -> String? {
         #if canImport(Python)
         guard Py_IsInitialized() != 0 else {
             throw RuntimeError.interpreterNotEmbedded
         }
         let encodedID = Data(pluginID.utf8).base64EncodedString()
         let encodedItemID = Data(itemID.utf8).base64EncodedString()
+        let contextData = try JSONSerialization.data(withJSONObject: context, options: [.sortedKeys])
+        let encodedContext = contextData.base64EncodedString()
         let gilState = PyGILState_Ensure()
         defer { PyGILState_Release(gilState) }
         let script = """
         import base64 as _s1lentgram_base64
         import json as _s1lentgram_json
+        import types as _s1lentgram_types
         import s1lentgram_runtime as _s1lentgram_runtime
         _s1lentgram_menu_plugin_id = _s1lentgram_base64.b64decode('\(encodedID)').decode('utf-8')
         _s1lentgram_menu_item_id = _s1lentgram_base64.b64decode('\(encodedItemID)').decode('utf-8')
+        _s1lentgram_menu_context_dict = _s1lentgram_json.loads(_s1lentgram_base64.b64decode('\(encodedContext)').decode('utf-8'))
+        _s1lentgram_menu_context = _s1lentgram_types.SimpleNamespace(**_s1lentgram_menu_context_dict)
         _s1lentgram_menu_result = _s1lentgram_runtime.dispatch_menu_item(
-            _s1lentgram_menu_plugin_id, _s1lentgram_menu_item_id
+            _s1lentgram_menu_plugin_id, _s1lentgram_menu_item_id,
+            context=_s1lentgram_menu_context
         )
         _s1lentgram_menu_result_json = _s1lentgram_json.dumps(
             _s1lentgram_menu_result,
