@@ -433,7 +433,7 @@ jobs:
           struct S1lentGramAppearanceSmoke {
               @MainActor
               static func main() throws {
-                  let suite = "S1lentGram.Appearance.Smoke.\\(UUID().uuidString)"
+                  let suite = "S1lentGram.Appearance.Smoke"
                   guard let defaults = UserDefaults(suiteName: suite) else {
                       throw NSError(domain: "S1lentGramAppearanceSmoke", code: 1)
                   }
