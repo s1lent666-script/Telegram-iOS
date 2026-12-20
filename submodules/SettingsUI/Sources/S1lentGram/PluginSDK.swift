@@ -298,7 +298,7 @@ public actor S1lentGramPythonRuntime {
         try self.initializeInterpreter()
         let gilState = PyGILState_Ensure()
         defer { PyGILState_Release(gilState) }
-        let script = "import s1lentgram_runtime as _s1lentgram_runtime\\n_s1lentgram_runtime.unload_plugin('" + id + "')"
+        let script = "import s1lentgram_runtime as _s1lentgram_runtime\n_s1lentgram_runtime.unload_plugin('" + id + "')"
         let status = script.withCString { pointer in
             PyRun_SimpleStringFlags(pointer, nil)
         }
