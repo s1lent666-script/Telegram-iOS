@@ -6145,7 +6145,11 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                                     self?.performS1lentGramPluginMenuCommand(
                                         pluginID: pluginID,
                                         itemID: itemID,
-                                        title: title
+                                        title: title,
+                                        context: [
+                                            "peer_id": peer.id.toInt64(),
+                                            "peer_title": peer.compactDisplayTitle
+                                        ]
                                     )
                                 })))
                             }
