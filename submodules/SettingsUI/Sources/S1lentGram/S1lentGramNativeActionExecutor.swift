@@ -13,18 +13,18 @@ public enum S1lentGramNativeActionExecutor {
     ) {
         Task { @MainActor in
             do {
-                if let required = action["required_permission"] as? String {
-                    let grants = try await permissionStore.grantedCapabilities(for: pluginID)
-                    guard grants.contains(where: { $0.rawValue == required }) else {
-                        throw NSError(
-                            domain: "S1lentGramNativeAPI",
-                            code: 403,
-                            userInfo: [NSLocalizedDescriptionKey: "Плагину не выдано разрешение: \(required)"]
-                        )
-                    }
-                }
-                guard let name = action["__s1lentgram_native_action__"] as? String else {
+                guard let name = action["__s1lentgram_native_action__"] as? String,
+                      let required = Self.requiredCapability(for: name),
+                      action["required_permission"] as? String == required else {
                     throw NativeActionError.invalidPayload
+                }
+                let grants = try await permissionStore.grantedCapabilities(for: pluginID)
+                guard grants.contains(where: { $0.rawValue == required }) else {
+                    throw NSError(
+                        domain: "S1lentGramNativeAPI",
+                        code: 403,
+                        userInfo: [NSLocalizedDescriptionKey: "Плагину не выдано разрешение: \(required)"]
+                    )
                 }
                 switch name {
                 case "copy_text":
@@ -96,6 +96,18 @@ public enum S1lentGramNativeActionExecutor {
             } catch {
                 Self.showMessage(String(describing: error), on: presenter, title: "Ошибка команды плагина")
             }
+        }
+    }
+
+    private static func requiredCapability(for action: String) -> String? {
+        switch action {
+        case "copy_text": return "clipboard.write"
+        case "open_url": return "url.open"
+        case "haptic": return "device.haptics"
+        case "show_alert": return "system.dialog"
+        case "share_text": return "share.present"
+        case "show_notification": return "notifications.post"
+        default: return nil
         }
     }
 
