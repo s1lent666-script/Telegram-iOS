@@ -207,6 +207,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         if plugin.isEnabled {
             Task {
                 do {
+                    try S1lentGramPythonRuntime().unloadPlugin(id: plugin.manifest.id)
                     try await store.setEnabled(false, id: plugin.manifest.id)
                     self.reloadPlugins()
                 } catch {
@@ -309,6 +310,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             alert.addAction(UIAlertAction(title: "Удалить", style: .destructive) { _ in
                 Task {
                     do {
+                        try S1lentGramPythonRuntime().unloadPlugin(id: plugin.manifest.id)
                         try await store.remove(id: plugin.manifest.id)
                         try await self.permissionStore?.removeGrants(for: plugin.manifest.id)
                         self.reloadPlugins()
