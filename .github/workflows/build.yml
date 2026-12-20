@@ -160,7 +160,7 @@ jobs:
               destination = repository / "Python.xcframework"
               if destination.exists():
                   shutil.rmtree(destination)
-              shutil.copytree(xcframework, destination, symlinks=True)
+              shutil.copytree(xcframework, destination, symlinks=False)
 
               # Construct a self-contained PYTHONHOME tree. The support archive
               # stores the pure-Python stdlib at the XCFramework root, while
@@ -169,19 +169,19 @@ jobs:
               if python_home.exists():
                   shutil.rmtree(python_home)
               python_home.mkdir(parents=True)
-              shutil.copytree(device_slice / "bin", python_home / "bin", symlinks=True)
-              shutil.copytree(device_slice / "include", python_home / "include", symlinks=True)
+              shutil.copytree(device_slice / "bin", python_home / "bin", symlinks=False)
+              shutil.copytree(device_slice / "include", python_home / "include", symlinks=False)
               python_lib = python_home / "lib"
               python_lib.mkdir()
               shutil.copy2(device_slice / "lib" / "libpython3.11.dylib", python_lib / "libpython3.11.dylib")
-              shutil.copytree(standard_library, python_lib / "python3.11", symlinks=True)
+              shutil.copytree(standard_library, python_lib / "python3.11", symlinks=False)
               shutil.copytree(
                   extension_modules,
                   python_lib / "python3.11" / "lib-dynload",
-                  symlinks=True,
+                  symlinks=False,
               )
               host_sdk = python_home / "app"
-              shutil.copytree(repository / "app", host_sdk, symlinks=True)
+              shutil.copytree(repository / "app", host_sdk, symlinks=False)
               if not (host_sdk / "s1lentgram.py").is_file():
                   raise SystemExit("S1lentGram Python SDK module was not copied into PYTHONHOME")
 
