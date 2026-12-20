@@ -99,7 +99,7 @@ def _marker_applies(requirement: str) -> bool:
     base, marker = requirement.split(";", 1)
     marker = marker.strip()
     match = re.fullmatch(
-        r"(python_version|sys_platform|platform_system)\\s*(==|!=|<=|>=|<|>)\\s*['\"]([^'\"]+)['\"]",
+        r"(python_version|sys_platform|platform_system)\s*(==|!=|<=|>=|<|>)\s*['\"]([^'\"]+)['\"]",
         marker,
     )
     if not match:
@@ -148,7 +148,7 @@ def _wheel_for_release(release_files):
     candidates = []
     for item in release_files or ():
         filename = item.get("filename", "")
-        if not filename.endswith(".whl"):
+        if item.get("yanked", False) or not filename.endswith(".whl"):
             continue
         parts = filename[:-4].split("-")
         if len(parts) < 5:
@@ -347,6 +347,8 @@ def install_plugin_requirements(plugin_id: str, source: str):
         state.setdefault("packages", {})
         resolved = set()
         for requirement in requirements:
+            if not _marker_applies(requirement):
+                continue
             name, specifiers = parse_requirement(requirement)
             _resolve_and_install(name, specifiers, root, state, set(), resolved)
         state["plugins"][plugin_id] = sorted(resolved)
