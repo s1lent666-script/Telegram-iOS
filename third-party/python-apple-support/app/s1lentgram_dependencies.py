@@ -52,12 +52,30 @@ def _is_prerelease(value: str) -> bool:
 
 
 def _version_key(value: str):
-    # Deterministic numeric/alphanumeric ordering sufficient for common PyPI releases.
-    parts = re.findall(r"\d+|[A-Za-z]+", str(value).lower())
-    key = [(0, int(part)) if part.isdigit() else (1, part) for part in parts]
-    if not any(not part.isdigit() for part in parts):
-        key.append((2, "final"))
-    return tuple(key)
+    # Small PEP 440 ordering subset: release, dev, alpha, beta, rc, final, post.
+    text = str(value).lower().split("+", 1)[0]
+    match = re.match(
+        r"^(\\d+(?:\\.\\d+)*)(?:(?:[-_.]?(a|alpha|b|beta|rc|pre|preview)(\\d*)|[-_.]?dev(\\d*)|[-_.]?post(\\d*)))?$",
+        text,
+    )
+    if not match:
+        # Keep unknown version spellings deterministic, but below well-formed releases.
+        return ((), -3, 0, text)
+    release, pre_label, pre_number, dev_number, post_number = match.groups()
+    release_key = tuple(int(part) for part in release.split("."))
+    if dev_number is not None:
+        phase, serial = -2, int(dev_number or 0)
+    elif pre_label is not None:
+        label = pre_label
+        phase = -1 if label in ("a", "alpha") else (-0 if label in ("b", "beta") else -0 + 0)
+        if label in ("b", "beta"): phase = -1
+        if label in ("rc", "pre", "preview"): phase = 0
+        serial = int(pre_number or 0)
+    elif post_number is not None:
+        phase, serial = 2, int(post_number or 0)
+    else:
+        phase, serial = 1, 0
+    return (release_key, phase, serial, "")
 
 
 def _satisfies(version: str, specifiers) -> bool:
