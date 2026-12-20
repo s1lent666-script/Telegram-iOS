@@ -14,6 +14,7 @@ on:
       - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceViewController.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearance.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceUIKit.swift"
+      - "submodules/TelegramUIPreferences/Sources/BubblelessThemeSettings.swift"
       - "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift"
       - "submodules/TelegramUI/Sources/ChatController.swift"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
@@ -433,6 +434,7 @@ jobs:
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceViewController.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearance.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceUIKit.swift",
+                      "submodules/TelegramUIPreferences/Sources/BubblelessThemeSettings.swift",
                       "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift",
                       "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreenComponent.swift",
                   ],
