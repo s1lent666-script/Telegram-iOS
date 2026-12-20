@@ -1,4 +1,8 @@
 import Foundation
+import Darwin
+#if canImport(Python)
+import Python
+#endif
 
 /// Capabilities are explicit permissions requested by a native S1lentGram plugin.
 public enum S1lentGramPluginCapability: String, CaseIterable, Codable, Hashable, Sendable {
@@ -236,6 +240,7 @@ public actor S1lentGramPythonRuntime {
         case permissionDenied
         case pluginNotEnabled
         case interpreterNotEmbedded
+        case pythonResourcesBundleNotFound
         case pythonHomeNotFound
         case applicationPathNotFound
         case incompatiblePythonVersion(String)
@@ -321,16 +326,39 @@ public actor S1lentGramPythonRuntime {
 
     #if canImport(Python)
     private func initializeInterpreter() throws {
-        // BeeWare's documented iOS layout keeps the Python home and app
-        // import directory as resources in the main application bundle.
-        guard let pythonHome = Bundle.main.path(forResource: "python", ofType: nil) else {
-            throw RuntimeError.pythonHomeNotFound
+        // BeeWare's app bundle includes a resource bundle containing the
+        // selected iOS slice's bin/include/lib tree and the host Python package.
+        guard let resourcesURL = Bundle.main.url(
+            forResource: "PythonRuntimeResources",
+            withExtension: "bundle"
+        ), let resourcesBundle = Bundle(url: resourcesURL),
+           let resourcesRoot = resourcesBundle.resourceURL else {
+            throw RuntimeError.pythonResourcesBundleNotFound
         }
-        guard let applicationPath = Bundle.main.path(forResource: "app", ofType: nil) else {
+
+        #if targetEnvironment(simulator)
+        let sliceName = "ios-arm64_x86_64-simulator"
+        #else
+        let sliceName = "ios-arm64"
+        #endif
+        let pythonHomeURL = resourcesRoot
+            .appendingPathComponent("Python.xcframework", isDirectory: true)
+            .appendingPathComponent(sliceName, isDirectory: true)
+
+        for directory in ["bin", "include", "lib"] {
+            let path = pythonHomeURL.appendingPathComponent(directory, isDirectory: true).path
+            guard FileManager.default.fileExists(atPath: path) else {
+                throw RuntimeError.pythonHomeNotFound
+            }
+        }
+
+        let applicationPathURL = resourcesRoot.appendingPathComponent("app", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: applicationPathURL.path) else {
             throw RuntimeError.applicationPathNotFound
         }
-        setenv("PYTHONHOME", pythonHome, 1)
-        setenv("PYTHONPATH", applicationPath, 1)
+
+        setenv("PYTHONHOME", pythonHomeURL.path, 1)
+        setenv("PYTHONPATH", applicationPathURL.path, 1)
 
         if Py_IsInitialized() == 0 {
             Py_Initialize()
