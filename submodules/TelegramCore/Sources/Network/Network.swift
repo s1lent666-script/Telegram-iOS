@@ -27,8 +27,8 @@ public enum S1lentGramCorePluginHooks {
 
     private final class Storage: @unchecked Sendable {
         let lock = NSLock()
-        var preRequestHandler: ((String, Data) -> RequestDecision)?
-        var postRequestHandler: ((String, Data?, String?) -> Data?)?
+        var preRequestHandler: ((Int64, String, Data) -> RequestDecision)?
+        var postRequestHandler: ((Int64, String, Data?, String?) -> Data?)?
         var updateHandler: ((Int64, String, String) -> Void)?
         var updatesHandler: ((Int64, String, String) -> Void)?
     }
@@ -36,8 +36,8 @@ public enum S1lentGramCorePluginHooks {
     private static let storage = Storage()
 
     public static func install(
-        preRequest: ((String, Data) -> RequestDecision)?,
-        postRequest: ((String, Data?, String?) -> Data?)?,
+        preRequest: ((Int64, String, Data) -> RequestDecision)?,
+        postRequest: ((Int64, String, Data?, String?) -> Data?)?,
         update: ((Int64, String, String) -> Void)?,
         updates: ((Int64, String, String) -> Void)?
     ) {
@@ -49,18 +49,18 @@ public enum S1lentGramCorePluginHooks {
         self.storage.lock.unlock()
     }
 
-    fileprivate static func beforeRequest(name: String, payload: Data) -> RequestDecision {
+    fileprivate static func beforeRequest(account: Int64, name: String, payload: Data) -> RequestDecision {
         self.storage.lock.lock()
         let handler = self.storage.preRequestHandler
         self.storage.lock.unlock()
-        return handler?(name, payload) ?? RequestDecision()
+        return handler?(account, name, payload) ?? RequestDecision()
     }
 
-    fileprivate static func afterRequest(name: String, payload: Data?, error: String?) -> Data? {
+    fileprivate static func afterRequest(account: Int64, name: String, payload: Data?, error: String?) -> Data? {
         self.storage.lock.lock()
         let handler = self.storage.postRequestHandler
         self.storage.lock.unlock()
-        return handler?(name, payload, error)
+        return handler?(account, name, payload, error)
     }
 
     static func receivedUpdate(account: Int64, name: String, payload: String) {
@@ -859,7 +859,7 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
                 useExperimentalFeatures = false
             }
             
-            let network = Network(queue: queue, datacenterId: datacenterId, context: context, engine: engine, switchingEngine: switchingEngine, engineFactory: arguments.networkEngineFactory, rustEngineDisabled: rustEngineDisabled, rustEngineWaitsForWebProxy: rustEngineWaitsForWebProxy, mainSession: mainSession, mainSessionDelegate: mainSessionDelegate, telemetry: telemetry, _connectionStatus: connectionStatus, basePath: basePath, appDataDisposable: appDataDisposable, encryptionProvider: arguments.encryptionProvider, useRequestTimeoutTimers: useRequestTimeoutTimers, useBetaFeatures: arguments.useBetaFeatures, useExperimentalFeatures: useExperimentalFeatures, baseTcpConnectionInterfaceFactory: baseTcpConnectionInterfaceFactory, isAppExtension: isAppExtension, initialWebProxyActive: initialActiveServer?.isWebProxy == true, launchTimeline: launchTimeline, awaitsLaunchLead: mainSessionAwaitsLaunchLead)
+            let network = Network(queue: queue, accountId: accountId.int64, datacenterId: datacenterId, context: context, engine: engine, switchingEngine: switchingEngine, engineFactory: arguments.networkEngineFactory, rustEngineDisabled: rustEngineDisabled, rustEngineWaitsForWebProxy: rustEngineWaitsForWebProxy, mainSession: mainSession, mainSessionDelegate: mainSessionDelegate, telemetry: telemetry, _connectionStatus: connectionStatus, basePath: basePath, appDataDisposable: appDataDisposable, encryptionProvider: arguments.encryptionProvider, useRequestTimeoutTimers: useRequestTimeoutTimers, useBetaFeatures: arguments.useBetaFeatures, useExperimentalFeatures: useExperimentalFeatures, baseTcpConnectionInterfaceFactory: baseTcpConnectionInterfaceFactory, isAppExtension: isAppExtension, initialWebProxyActive: initialActiveServer?.isWebProxy == true, launchTimeline: launchTimeline, awaitsLaunchLead: mainSessionAwaitsLaunchLead)
             launchTimeline?.mark(.networkCreated)
 
             if let data = appConfiguration.data, let notifyInterval = data["upload_premium_speedup_notify_period"] as? Double {
@@ -1029,7 +1029,7 @@ public final class Network: NSObject {
     let mainSession: NetworkEngineSession
     let requestService: NetworkEngineRequestService
     /// Every request this network sends passes through it; closed once the account is gone (`closeForRemovedAccount`).
-    let requestGate = NetworkRequestGate()
+    let requestGate: NetworkRequestGate
     private let accountRecordRemovalDisposable = MetaDisposable()
     let basePath: String
     private let mainSessionDelegate: NetworkMainSessionDelegate
@@ -1117,8 +1117,9 @@ public final class Network: NSObject {
         return self.engine.kind
     }
     
-    fileprivate init(queue: Queue, datacenterId: Int, context: MTContext, engine: NetworkEngine, switchingEngine: SwitchingNetworkEngine?, engineFactory: NetworkEngineFactory?, rustEngineDisabled: Bool, rustEngineWaitsForWebProxy: Bool, mainSession: NetworkEngineSession, mainSessionDelegate: NetworkMainSessionDelegate, telemetry: NetworkTelemetry?, _connectionStatus: Promise<ConnectionStatus>, basePath: String, appDataDisposable: Disposable, encryptionProvider: EncryptionProvider, useRequestTimeoutTimers: Bool, useBetaFeatures: Bool, useExperimentalFeatures: Bool, baseTcpConnectionInterfaceFactory: ((MTTcpConnectionInterfaceDelegate, DispatchQueue) -> MTTcpConnectionInterface)?, isAppExtension: Bool, initialWebProxyActive: Bool, launchTimeline: LaunchSyncTimeline? = nil, awaitsLaunchLead: Bool = false) {
+    fileprivate init(queue: Queue, accountId: Int64, datacenterId: Int, context: MTContext, engine: NetworkEngine, switchingEngine: SwitchingNetworkEngine?, engineFactory: NetworkEngineFactory?, rustEngineDisabled: Bool, rustEngineWaitsForWebProxy: Bool, mainSession: NetworkEngineSession, mainSessionDelegate: NetworkMainSessionDelegate, telemetry: NetworkTelemetry?, _connectionStatus: Promise<ConnectionStatus>, basePath: String, appDataDisposable: Disposable, encryptionProvider: EncryptionProvider, useRequestTimeoutTimers: Bool, useBetaFeatures: Bool, useExperimentalFeatures: Bool, baseTcpConnectionInterfaceFactory: ((MTTcpConnectionInterfaceDelegate, DispatchQueue) -> MTTcpConnectionInterface)?, isAppExtension: Bool, initialWebProxyActive: Bool, launchTimeline: LaunchSyncTimeline? = nil, awaitsLaunchLead: Bool = false) {
         self.encryptionProvider = encryptionProvider
+        self.requestGate = NetworkRequestGate(accountId: accountId)
         self.launchLeadAvailable = Atomic(value: awaitsLaunchLead)
         
         self.queue = queue
