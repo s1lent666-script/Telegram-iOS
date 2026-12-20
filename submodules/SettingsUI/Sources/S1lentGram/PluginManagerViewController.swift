@@ -344,6 +344,12 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             return "Датчики движения"
         case .executePython:
             return "Выполнение Python-кода"
+        case .clipboardWrite:
+            return "Запись в буфер обмена"
+        case .openExternalURL:
+            return "Открытие внешних ссылок"
+        case .deviceHaptics:
+            return "Тактильная отдача"
         }
     }
 
