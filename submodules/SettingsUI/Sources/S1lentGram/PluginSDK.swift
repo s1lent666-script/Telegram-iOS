@@ -233,7 +233,9 @@ public actor S1lentGramPluginRuntime {
 /// explicitly granted the `python.execute` capability. Never pass secrets or
 /// privileged host objects into the Python environment.
 public actor S1lentGramPythonRuntime {
+    public static let shared = S1lentGramPythonRuntime()
     public static let maximumSourceSize = 512 * 1024
+    private var loadedPluginIDs: Set<String> = []
 
     public enum RuntimeError: Error, Equatable {
         case invalidPluginIdentifier
@@ -267,6 +269,9 @@ public actor S1lentGramPythonRuntime {
         from store: S1lentGramPluginStore,
         permissionStore: S1lentGramPluginPermissionStore
     ) async throws {
+        guard !self.loadedPluginIDs.contains(pluginID) else {
+            return
+        }
         let records = try await store.installedPlugins()
         guard let record = records.first(where: { $0.manifest.id == pluginID }),
               record.isEnabled else {
@@ -285,6 +290,30 @@ public actor S1lentGramPythonRuntime {
         let source = try await store.source(for: pluginID)
         let context = S1lentGramPluginContext(grantedCapabilities: granted)
         try self.execute(source: source, pluginID: pluginID, context: context)
+        self.loadedPluginIDs.insert(pluginID)
+    }
+
+    /// Loads every enabled Python plugin with all declared permissions already granted.
+    /// Plugins without explicit grants remain disabled at runtime and are not executed.
+    /// Returns identifiers that failed to start; one failure does not block other plugins.
+    public func activateEnabledPlugins(
+        from store: S1lentGramPluginStore,
+        permissionStore: S1lentGramPluginPermissionStore
+    ) async throws -> [String] {
+        let records = try await store.installedPlugins()
+        var failed: [String] = []
+        for record in records where record.isEnabled && record.manifest.requestedCapabilities.contains(.executePython) {
+            do {
+                try await self.executeInstalledPlugin(
+                    pluginID: record.manifest.id,
+                    from: store,
+                    permissionStore: permissionStore
+                )
+            } catch {
+                failed.append(record.manifest.id)
+            }
+        }
+        return failed.sorted()
     }
 
     /// Calls the Exteragram-compatible unload lifecycle for an enabled Python plugin.
@@ -306,6 +335,7 @@ public actor S1lentGramPythonRuntime {
             throw RuntimeError.executionFailed(status)
         }
         #endif
+        self.loadedPluginIDs.remove(id)
     }
 
     /// Execute a plugin source string after validating its identity, size and
