@@ -438,14 +438,13 @@ jobs:
 
               menu_probe_source = """
           from base_plugin import BasePlugin, MenuItemData, MenuItemType
-          from s1lentgram_ios import copy_text
           class MenuProbe(BasePlugin):
               def on_plugin_load(self):
                   self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "low", lambda: None, priority=1))
                   self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "high", lambda: "command executed", priority=50))
-                  self.add_menu_item(MenuItemData(MenuItemType.MESSAGE_CONTEXT_MENU, "Copy from plugin", lambda context: copy_text(context.text), priority=10))
+                  self.add_menu_item(MenuItemData(MenuItemType.MESSAGE_CONTEXT_MENU, "Copy from plugin", lambda context: self.client().copy_text(context.text), priority=10))
           """
-              load_plugin("menu_probe", menu_probe_source, ("python.execute",))
+              load_plugin("menu_probe", menu_probe_source, ("python.execute", "clipboard.write"))
               from s1lentgram_runtime import registered_menu_items
               menu_items = registered_menu_items()
               if len(menu_items) != 3 or menu_items[0][2].text != "high":
