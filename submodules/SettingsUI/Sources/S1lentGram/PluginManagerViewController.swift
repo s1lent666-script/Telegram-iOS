@@ -3,7 +3,7 @@ import Display
 import UniformTypeIdentifiers
 
 /// Native iOS screen for reviewing locally imported S1lentGram packages.
-/// Plugin source remains inert; this screen does not execute Python or DEX.
+/// Python source is executed only after the user grants the requested capabilities.
 @MainActor
 public final class S1lentGramPluginManagerViewController: ViewController, UITableViewDataSource, UITableViewDelegate, UIDocumentPickerDelegate {
     private enum ManagerError: Error { case storeUnavailable, permissionStoreUnavailable }
