@@ -258,6 +258,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.statusLabel.font = .systemFont(ofSize: 12)
         self.statusLabel.textAlignment = .center
         self.statusLabel.numberOfLines = 0
+        self.statusLabel.text = "Цвета сохраняются и применяются автоматически."
         content.addArrangedSubview(self.statusLabel)
 
         self.redSlider.addTarget(self, action: #selector(self.rgbChanged), for: .valueChanged)
@@ -377,6 +378,12 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.redSlider.minimumTrackTintColor = color
         self.greenSlider.minimumTrackTintColor = color
         self.blueSlider.minimumTrackTintColor = color
+        self.bubbleRedSlider.minimumTrackTintColor = color
+        self.bubbleGreenSlider.minimumTrackTintColor = color
+        self.bubbleBlueSlider.minimumTrackTintColor = color
+        self.backgroundRedSlider.minimumTrackTintColor = color
+        self.backgroundGreenSlider.minimumTrackTintColor = color
+        self.backgroundBlueSlider.minimumTrackTintColor = color
         self.colorValueLabel.text = String(
             format: "RGB  %d, %d, %d   ·   #%02X%02X%02X",
             Int((self.appearance.accent.red * 255).rounded()),
