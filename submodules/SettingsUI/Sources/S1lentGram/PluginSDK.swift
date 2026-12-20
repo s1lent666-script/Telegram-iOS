@@ -287,6 +287,27 @@ public actor S1lentGramPythonRuntime {
         try self.execute(source: source, pluginID: pluginID, context: context)
     }
 
+    /// Calls the Exteragram-compatible unload lifecycle for an enabled Python plugin.
+    public func unloadPlugin(id: String) throws {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        guard !id.isEmpty, id.count <= 80,
+              id.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            throw RuntimeError.invalidPluginIdentifier
+        }
+        #if canImport(Python)
+        try self.initializeInterpreter()
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let script = "import s1lentgram_runtime as _s1lentgram_runtime\\n_s1lentgram_runtime.unload_plugin('" + id + "')"
+        let status = script.withCString { pointer in
+            PyRun_SimpleStringFlags(pointer, nil)
+        }
+        guard status == 0 else {
+            throw RuntimeError.executionFailed(status)
+        }
+        #endif
+    }
+
     /// Execute a plugin source string after validating its identity, size and
     /// explicit runtime permission. Each call is serialized by this actor.
     public func execute(
@@ -330,7 +351,8 @@ public actor S1lentGramPythonRuntime {
             _s1lentgram_source,
             _s1lentgram_permissions,
         )
-        """        let status = bootstrap.withCString { sourcePointer in
+        """
+        let status = bootstrap.withCString { sourcePointer in
             PyRun_SimpleStringFlags(sourcePointer, nil)
         }
         guard status == 0 else {
