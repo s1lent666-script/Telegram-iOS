@@ -4139,35 +4139,6 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         f(.dismissWithoutContent)
                     })))
 
-                    // S1lentGram: append plugin actions to the peer/chat context menu.
-                let pluginMenuTypes = ["chat_action_menu", "profile_action_menu"]
-                for menuType in pluginMenuTypes {
-                    for command in S1lentGramPythonRuntime.registeredMenuDescriptors(menuType: menuType) {
-                        guard let pluginID = command["plugin_id"] as? String,
-                              let itemID = command["item_id"] as? String else {
-                            continue
-                        }
-                        let title = command["text"] as? String ?? "Команда плагина"
-                        let subtitle = command["subtext"] as? String ?? ""
-                        let displayTitle = subtitle.isEmpty ? title : "\\(title) — \\(subtitle)"
-                        items.append(.action(ContextMenuActionItem(text: displayTitle, icon: { _ in
-                            return nil
-                        }, action: { [weak self] _, dismiss in
-                            dismiss(.dismissWithoutContent)
-                            self?.performS1lentGramPluginMenuCommand(
-                                pluginID: pluginID,
-                                itemID: itemID,
-                                title: title,
-                                context: [
-                                    "peer_id": peer.id.toInt64(),
-                                    "message_id": message?.id.id as Any? ?? NSNull(),
-                                    "text": message?.text ?? ""
-                                ]
-                            )
-                        })))
-                    }
-                }
-
                 strongSelf.chatDisplayNode.messageTransitionNode.dismissMessageReactionContexts()
 
                     let controller = makeContextController(presentationData: strongSelf.presentationData, source: .extracted(ChatMessageContextExtractedContentSource(chatController: strongSelf, chatNode: strongSelf.chatDisplayNode, engine: strongSelf.context.engine, message: message, selectAll: true)), items: .single(ContextController.Items(content: .list(actions))), recognizer: nil)
@@ -4959,6 +4930,30 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         }, delay: true)
                     })))
                 }
+                // S1lentGram plugin commands for peer/chat context actions.
+                for menuType in ["chat_action_menu", "profile_action_menu"] {
+                    for command in S1lentGramPythonRuntime.registeredMenuDescriptors(menuType: menuType) {
+                        guard let pluginID = command["plugin_id"] as? String,
+                              let itemID = command["item_id"] as? String else {
+                            continue
+                        }
+                        let title = command["text"] as? String ?? "Команда плагина"
+                        let subtitle = command["subtext"] as? String ?? ""
+                        let displayTitle = subtitle.isEmpty ? title : "\\(title) — \\(subtitle)"
+                        items.append(.action(ContextMenuActionItem(text: displayTitle, icon: { _ in
+                            return nil
+                        }, action: { [weak self] _, dismiss in
+                            dismiss(.dismissWithoutContent)
+                            self?.performS1lentGramPluginMenuCommand(
+                                pluginID: pluginID,
+                                itemID: itemID,
+                                title: title,
+                                context: ["peer_id": peer.id.toInt64(), "message_id": message?.id.id as Any? ?? NSNull(), "text": message?.text ?? ""]
+                            )
+                        })))
+                    }
+                }
+
                 if !isChannel {
                     items.append(.action(ContextMenuActionItem(text: strongSelf.presentationData.strings.Conversation_ContextMenuSearchMessages, icon: { theme in
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Search"), color: theme.actionSheet.primaryTextColor)
