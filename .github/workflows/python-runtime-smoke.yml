@@ -20,6 +20,9 @@ on:
       - "submodules/TelegramUIPreferences/Sources/BubblelessThemeSettings.swift"
       - "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift"
       - "submodules/TelegramUI/Sources/ChatController.swift"
+      - "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
+      - "submodules/TelegramCore/Sources/Network/Network.swift"
+      - "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
       - "submodules/TelegramUI/Sources/SceneDelegate.swift"
       - "Telegram/Telegram-iOS/Info.plist"
@@ -285,6 +288,48 @@ jobs:
                   raise SystemExit("Dedicated Telegram updates-container hook dispatch failed")
               if not unload_plugin("update_probe"):
                   raise SystemExit("Update-hook test plugin did not unload")
+
+              request_probe_source = """
+          from base_plugin import BasePlugin, HookResult, HookStrategy
+          class RequestProbe(BasePlugin):
+              def on_plugin_load(self):
+                  self.add_hook("messages.sendMessage")
+              def pre_request_hook(self, request_name, account, request):
+                  request.payload = "bW9kaWZpZWQ="
+                  return HookResult(strategy=HookStrategy.MODIFY, request=request)
+              def post_request_hook(self, request_name, account, response, error):
+                  if response is not None:
+                      response.payload = "cmVzcG9uc2U="
+                  self.last_error = error
+                  return HookResult(strategy=HookStrategy.MODIFY, response=response)
+          """
+              load_plugin("request_probe", request_probe_source, ("python.execute",))
+              request_value = SimpleNamespace(payload="b3JpZ2luYWw=")
+              pre_result = dispatch_pre_request("messages.sendMessage", 7, request_value)
+              if pre_result.request.payload != "bW9kaWZpZWQ=" or pre_result.strategy is not HookStrategy.MODIFY:
+                  raise SystemExit("Pre-request hook did not modify the serialized request payload")
+              response_value = SimpleNamespace(payload="cmVzcG9uc2Vfb2xk")
+              post_result = dispatch_post_request("messages.sendMessage", 7, response_value)
+              if post_result.response.payload != "cmVzcG9uc2U=":
+                  raise SystemExit("Post-request hook did not modify the serialized response payload")
+              dispatch_post_request("messages.sendMessage", 7, None, "test network error")
+              if _loaded["request_probe"][1].last_error != "test network error":
+                  raise SystemExit("Post-request hook did not receive network error information")
+              if not unload_plugin("request_probe"):
+                  raise SystemExit("Request-hook test plugin did not unload")
+
+              from s1lentgram_ios import IOSClient
+              ios_client = IOSClient()
+              if ios_client.get_platform() != "ios" or ios_client.get_device_info()["platform"] != "ios":
+                  raise SystemExit("Native iOS client metadata API did not identify iOS")
+              native_action = ios_client.copy_text("S1lentGram native bridge")
+              if native_action.get("__s1lentgram_native_action__") != "copy_text" or native_action.get("required_permission") != "clipboard.write":
+                  raise SystemExit("Native clipboard action did not include its required capability")
+              try:
+                  ios_client.open_url("javascript:alert(1)")
+                  raise SystemExit("Unsafe URL scheme was accepted by the iOS client facade")
+              except ValueError:
+                  pass
 
               unload_failure_source = """
           from base_plugin import BasePlugin
