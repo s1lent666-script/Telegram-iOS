@@ -1,0 +1,135 @@
+name: CPython runtime smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - s1lentgram/plugin-foundation
+    paths:
+      - ".github/workflows/python-runtime-smoke.yml"
+      - "third-party/python-apple-support/**"
+      - "submodules/SettingsUI/Sources/S1lentGram/PluginSDK.swift"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-cpython:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Download and verify official BeeWare CPython 3.11-b13
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import posixpath
+          import tarfile
+          import tempfile
+          import urllib.request
+          from pathlib import Path, PurePosixPath
+
+          release_url = "https://api.github.com/repos/beeware/Python-Apple-support/releases/tags/3.11-b13"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "S1lentGram-Python-Smoke",
+          }
+          token = os.environ.get("GITHUB_TOKEN")
+          if token:
+              headers["Authorization"] = "Bearer " + token
+          request = urllib.request.Request(release_url, headers=headers)
+          with urllib.request.urlopen(request, timeout=60) as response:
+              release = json.load(response)
+
+          assets = [
+              item for item in release.get("assets", [])
+              if item.get("name", "").startswith("Python-3.11-iOS-support.")
+              and item.get("name", "").endswith(".tar.gz")
+          ]
+          if len(assets) != 1:
+              raise SystemExit("Unable to identify one official iOS CPython archive")
+
+          asset = assets[0]
+          expected = asset.get("digest")
+          if not expected or not expected.startswith("sha256:"):
+              raise SystemExit("GitHub release asset has no SHA-256 digest; refusing unverified runtime")
+
+          archive_path = Path(tempfile.gettempdir()) / asset["name"]
+          download = urllib.request.Request(
+              asset["browser_download_url"],
+              headers={"User-Agent": "S1lentGram-Python-Smoke"},
+          )
+          checksum = hashlib.sha256()
+          with urllib.request.urlopen(download, timeout=300) as response:
+              with archive_path.open("wb") as output:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      output.write(chunk)
+                      checksum.update(chunk)
+          actual = "sha256:" + checksum.hexdigest()
+          if actual != expected:
+              raise SystemExit("CPython archive SHA-256 verification failed")
+
+          with tempfile.TemporaryDirectory(prefix="s1lentgram-cpython-smoke-") as directory:
+              root = Path(directory)
+              with tarfile.open(archive_path, "r:gz") as archive:
+                  for member in archive.getmembers():
+                      name = PurePosixPath(member.name)
+                      if name.is_absolute() or ".." in name.parts:
+                          raise SystemExit("Unsafe path in CPython archive")
+                      if member.issym() or member.islnk():
+                          target = PurePosixPath(member.linkname)
+                          resolved = posixpath.normpath(str(name.parent / target))
+                          if target.is_absolute() or resolved == ".." or resolved.startswith("../"):
+                              raise SystemExit("Unsafe link in CPython archive")
+                  archive.extractall(root)
+
+              candidates = [item for item in root.rglob("Python.xcframework") if item.is_dir()]
+              if len(candidates) != 1:
+                  raise SystemExit("Python.xcframework missing or ambiguous in release archive")
+              slice_path = candidates[0] / "ios-arm64"
+              framework = slice_path / "Python.framework"
+              if not framework.is_dir():
+                  raise SystemExit("iOS device Python.framework is missing")
+              for required in ("bin", "include", "lib/python3.11"):
+                  if not (slice_path / required).is_dir():
+                      raise SystemExit("Python home is missing " + required)
+              swift_file = root / "PythonRuntimeSmoke.swift"
+              swift_file.write_text(
+                  "import Python\n"
+                  "let currentVersion = String(cString: Py_GetVersion())\n"
+                  "let isInitialized = Py_IsInitialized()\n"
+                  "Py_Initialize()\n"
+                  "let gil = PyGILState_Ensure()\n"
+                  "let result = PyRun_SimpleStringFlags(\"print('S1lentGram CPython ready')\", nil)\n"
+                  "PyGILState_Release(gil)\n",
+                  encoding="utf-8",
+              )
+              sdk = os.popen("xcrun --sdk iphoneos --show-sdk-path").read().strip()
+              if not sdk:
+                  raise SystemExit("Unable to locate the iOS SDK")
+              import subprocess
+              subprocess.run(
+                  [
+                      "xcrun", "swiftc", "-typecheck",
+                      "-target", "arm64-apple-ios15.0",
+                      "-sdk", sdk,
+                      "-F", str(slice_path),
+                      str(swift_file),
+                  ],
+                  check=True,
+              )
+          archive_path.unlink(missing_ok=True)
+          print("Verified", asset["name"], actual)
+          print("Swift successfully type-checked against the CPython 3.11 iOS framework.")
+          PY
