@@ -228,13 +228,16 @@ final class ProfileMenuPresenter {
                     return nil
                 }, action: { [weak self] _, dismiss in
                     dismiss(.dismissWithoutContent)
-                    self?.performS1lentGramProfilePluginCommand(pluginID: pluginID, itemID: itemID, title: title)
+                    Task { @MainActor [weak self] in
+                        self?.performS1lentGramProfilePluginCommand(pluginID: pluginID, itemID: itemID, title: title)
+                    }
                 })))
             }
         }
         return result
     }
 
+    @MainActor
     private func performS1lentGramProfilePluginCommand(pluginID: String, itemID: String, title: String) {
         do {
             let context: [String: Any] = [
