@@ -2293,6 +2293,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     }
     
     func applicationWillTerminate(_ application: UIApplication) {
+        S1lentGramPythonRuntime.dispatchAppEvent("stop")
         Logger.shared.log("App \(self.episodeId)", "terminating")
     }
     
