@@ -4400,8 +4400,8 @@ func settingsSearchableItems(
             alternate: ["цвет", "цвета", "тема", "rgb", "перекрасить", "accent", "appearance"],
             icon: .appearance,
             breadcrumbs: ["S1lentGram"],
-            present: { _, _, present in
-                present(.push, S1lentGramAppearanceViewController())
+            present: { context, _, present in
+                present(.push, S1lentGramAppearanceViewController(context: context))
             }
         ))
 
