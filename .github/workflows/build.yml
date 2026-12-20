@@ -1,9 +1,9 @@
 name: CI
 
-# Keep only the newest build for this branch; a new push cancels a stale run.
+# Keep one build active per branch; newer runs must not cancel a long iOS build.
 concurrency:
   group: s1lentgram-ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 on:
   # Build only when explicitly requested; ordinary source commits must not start CI.
