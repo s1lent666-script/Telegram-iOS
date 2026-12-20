@@ -120,8 +120,18 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                     throw S1lentGramPluginImporter.ImportError.fileTooLarge
                 }
                 let data = try Data(contentsOf: url)
-                _ = try await store.install(data: data, originalFileName: url.lastPathComponent)
+                let installed = try await store.install(data: data, originalFileName: url.lastPathComponent)
                 self.reloadPlugins()
+                let prompt = UIAlertController(
+                    title: "Плагин установлен",
+                    message: "«\(installed.manifest.name)» добавлен. Включить его сейчас?",
+                    preferredStyle: .alert
+                )
+                prompt.addAction(UIAlertAction(title: "Оставить выключенным", style: .cancel))
+                prompt.addAction(UIAlertAction(title: "Включить", style: .default) { _ in
+                    self.enablePlugin(installed, store: store)
+                })
+                self.present(prompt, animated: true)
             } catch {
                 self.showImportError(error)
             }
@@ -227,7 +237,6 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
     public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         guard self.plugins.indices.contains(indexPath.row), let store = self.store else { return }
         let plugin = self.plugins[indexPath.row]
-
         if plugin.isEnabled {
             Task {
                 do {
@@ -238,7 +247,18 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                     self.showImportError(error)
                 }
             }
-        } else if plugin.manifest.requestedCapabilities.isEmpty {
+        } else {
+            self.enablePlugin(plugin, store: store)
+        }
+        tableView.deselectRow(at: indexPath, animated: true)
+    }
+
+    private func enablePlugin(
+        _ plugin: S1lentGramPluginStore.InstalledPlugin,
+        store: S1lentGramPluginStore
+    ) {
+        let requested = plugin.manifest.requestedCapabilities
+        guard !requested.isEmpty else {
             Task {
                 do {
                     try await store.setEnabled(true, id: plugin.manifest.id)
@@ -247,57 +267,50 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                     self.showImportError(error)
                 }
             }
-        } else {
-            guard let permissionStore = self.permissionStore else {
-                self.showImportError(ManagerError.permissionStoreUnavailable)
-                tableView.deselectRow(at: indexPath, animated: true)
-                return
-            }
-            let requested = plugin.manifest.requestedCapabilities
-            let permissionNames = requested
-                .map { self.permissionDescription($0) }
-                .sorted()
-                .joined(separator: "\n")
-            let pythonWarning = requested.contains(.executePython)
-                ? "\n\nВнимание: Python-код выполняется внутри приложения и не изолирован в отдельной песочнице. Разрешай запуск только доверенным плагинам."
-                : ""
-            let alert = UIAlertController(
-                title: "Разрешения плагина",
-                message: "«\(plugin.manifest.name)» запрашивает доступ:\n\n\(permissionNames)\(pythonWarning)\n\nРазрешить эти возможности и включить плагин?",
-                preferredStyle: .alert
-            )
-            alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
-            alert.addAction(UIAlertAction(title: "Разрешить и включить", style: .default) { _ in
-                Task {
-                    do {
-                        try await permissionStore.setGrantedCapabilities(requested, for: plugin.manifest.id)
-                        try await store.setEnabled(true, id: plugin.manifest.id)
-                        self.reloadPlugins()
-
-                        // The user's explicit approval is the only path that
-                        // starts imported Python code. The interpreter still
-                        // runs inside the app process, not in a sandbox.
-                        if requested.contains(.executePython) {
-                            do {
-                                try await S1lentGramPythonRuntime.shared.executeInstalledPlugin(
-                                    pluginID: plugin.manifest.id,
-                                    from: store,
-                                    permissionStore: permissionStore
-                                )
-                            } catch {
-                                try? await store.setEnabled(false, id: plugin.manifest.id)
-                                self.reloadPlugins()
-                                self.showImportError(error)
-                            }
-                        }
-                    } catch {
-                        self.showImportError(error)
-                    }
-                }
-            })
-            self.present(alert, animated: true)
+            return
         }
-        tableView.deselectRow(at: indexPath, animated: true)
+        guard let permissionStore = self.permissionStore else {
+            self.showImportError(ManagerError.permissionStoreUnavailable)
+            return
+        }
+        let permissionNames = requested
+            .map { self.permissionDescription($0) }
+            .sorted()
+            .joined(separator: "\\n")
+        let pythonWarning = requested.contains(.executePython)
+            ? "\\n\\nВнимание: Python-код выполняется внутри приложения и не изолирован в отдельной песочнице. Разрешай запуск только доверенным плагинам."
+            : ""
+        let alert = UIAlertController(
+            title: "Разрешения плагина",
+            message: "«\\(plugin.manifest.name)» запрашивает доступ:\\n\\n\\(permissionNames)\\(pythonWarning)\\n\\nРазрешить эти возможности и включить плагин?",
+            preferredStyle: .alert
+        )
+        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Разрешить и включить", style: .default) { _ in
+            Task {
+                do {
+                    try await permissionStore.setGrantedCapabilities(requested, for: plugin.manifest.id)
+                    try await store.setEnabled(true, id: plugin.manifest.id)
+                    self.reloadPlugins()
+                    if requested.contains(.executePython) {
+                        do {
+                            try await S1lentGramPythonRuntime.shared.executeInstalledPlugin(
+                                pluginID: plugin.manifest.id,
+                                from: store,
+                                permissionStore: permissionStore
+                            )
+                        } catch {
+                            try? await store.setEnabled(false, id: plugin.manifest.id)
+                            self.reloadPlugins()
+                            self.showImportError(error)
+                        }
+                    }
+                } catch {
+                    self.showImportError(error)
+                }
+            }
+        })
+        self.present(alert, animated: true)
     }
 
     private func permissionDescription(_ capability: S1lentGramPluginCapability) -> String {
