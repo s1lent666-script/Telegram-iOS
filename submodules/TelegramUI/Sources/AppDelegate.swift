@@ -2781,12 +2781,30 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                     })
                 } catch {
                     NSLog("S1lentGram: plugin import failed: %@", String(describing: error))
+                    self.presentS1lentGramPluginImportError(error)
                     self.openUrlInProgress = nil
                 }
             }
         } catch {
             NSLog("S1lentGram: invalid plugin file: %@", String(describing: error))
+            self.presentS1lentGramPluginImportError(error)
             self.openUrlInProgress = nil
+        }
+    }
+
+    private func presentS1lentGramPluginImportError(_ error: Error) {
+        DispatchQueue.main.async {
+            let alert = UIAlertController(
+                title: "Не удалось импортировать плагин",
+                message: String(describing: error),
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: "ОК", style: .default))
+            if let presenter = self.window?.rootViewController {
+                presenter.present(alert, animated: true)
+            } else if let presenter = self.mainWindow?.viewController {
+                presenter.present(alert, animated: true)
+            }
         }
     }
 
