@@ -316,6 +316,23 @@ public actor S1lentGramPythonRuntime {
         #endif
     }
 
+    /// Broadcasts app foreground/background lifecycle events to loaded Python plugins.
+    public static func dispatchAppEvent(_ event: String) {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else { return }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let encodedEvent = Data(event.utf8).base64EncodedString()
+        let script = """
+        import base64 as _s1lentgram_base64
+        import s1lentgram_runtime as _s1lentgram_runtime
+        _s1lentgram_event = _s1lentgram_base64.b64decode('\(encodedEvent)').decode('utf-8')
+        _s1lentgram_runtime.dispatch_app_event(_s1lentgram_event)
+        """
+        _ = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        #endif
+    }
+
     /// Returns native-renderable settings descriptors from a loaded Python plugin.
     public static func settingsDescriptors(pluginID: String) -> [[String: Any]] {
         #if canImport(Python)
