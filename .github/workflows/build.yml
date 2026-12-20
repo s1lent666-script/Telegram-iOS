@@ -162,6 +162,31 @@ jobs:
                   shutil.rmtree(destination)
               shutil.copytree(xcframework, destination, symlinks=True)
 
+              # Construct a self-contained PYTHONHOME tree. The support archive
+              # stores the pure-Python stdlib at the XCFramework root, while
+              # native extensions are architecture-specific inside the slice.
+              python_home = repository / "PythonHome"
+              if python_home.exists():
+                  shutil.rmtree(python_home)
+              python_home.mkdir(parents=True)
+              shutil.copytree(device_slice / "bin", python_home / "bin", symlinks=True)
+              shutil.copytree(device_slice / "include", python_home / "include", symlinks=True)
+              python_lib = python_home / "lib"
+              python_lib.mkdir()
+              shutil.copy2(device_slice / "lib" / "libpython3.11.dylib", python_lib / "libpython3.11.dylib")
+              shutil.copytree(standard_library, python_lib / "python3.11", symlinks=True)
+              shutil.copytree(
+                  extension_modules,
+                  python_lib / "python3.11" / "lib-dynload",
+                  symlinks=True,
+              )
+              host_sdk = python_home / "app"
+              host_sdk.mkdir()
+              (host_sdk / "__init__.py").write_text(
+                  '"""S1lentGram Python plugin host SDK."""\\n',
+                  encoding="utf-8",
+              )
+
           archive_path.unlink()
           print("Verified BeeWare CPython 3.11-b13:", asset["name"])
           print("SHA-256:", actual_digest)
