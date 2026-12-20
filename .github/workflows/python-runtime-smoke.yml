@@ -158,12 +158,15 @@ jobs:
               swift_file = root / "PythonRuntimeSmoke.swift"
               swift_file.write_text(
                   "import Python\n"
-                  "let currentVersion = String(cString: Py_GetVersion())\n"
-                  "let isInitialized = Py_IsInitialized()\n"
-                  "Py_Initialize()\n"
-                  "let gil = PyGILState_Ensure()\n"
-                  "let result = PyRun_SimpleStringFlags(\"print('S1lentGram CPython ready')\", nil)\n"
-                  "PyGILState_Release(gil)\n",
+                  "public func runPythonRuntimeSmoke() {\n"
+                  "    let currentVersion = String(cString: Py_GetVersion())\n"
+                  "    let wasInitialized = Py_IsInitialized()\n"
+                  "    if wasInitialized == 0 { Py_Initialize() }\n"
+                  "    let gil = PyGILState_Ensure()\n"
+                  "    _ = PyRun_SimpleStringFlags(\\\"print('S1lentGram CPython ready')\\\", nil)\n"
+                  "    PyGILState_Release(gil)\n"
+                  "    _ = currentVersion\n"
+                  "}\n",
                   encoding="utf-8",
               )
               sdk = os.popen("xcrun --sdk iphoneos --show-sdk-path").read().strip()
