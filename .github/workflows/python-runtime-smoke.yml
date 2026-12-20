@@ -10,6 +10,8 @@ on:
       - "third-party/python-apple-support/**"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginSDK.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift"
+      - "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAIViewController.swift"
+      - "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift"
       - "submodules/TelegramUI/Sources/ChatController.swift"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
       - "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreenComponent.swift"
@@ -424,6 +426,8 @@ jobs:
                       "submodules/TelegramUI/Sources/ChatController.swift",
                       "submodules/TelegramUI/Sources/AppDelegate.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift",
+                      "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAIViewController.swift",
+                      "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift",
                       "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreenComponent.swift",
                   ],
                   check=True,
