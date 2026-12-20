@@ -128,6 +128,33 @@ jobs:
                   encoding="utf-8",
               )
 
+              # Reconstruct the same Python home layout used by the app build.
+              python_home = root / "PythonHome"
+              python_home.mkdir()
+              import shutil
+              shutil.copytree(slice_path / "bin", python_home / "bin", symlinks=True)
+              shutil.copytree(slice_path / "include", python_home / "include", symlinks=True)
+              python_lib = python_home / "lib"
+              python_lib.mkdir()
+              shutil.copy2(slice_path / "lib" / "libpython3.11.dylib", python_lib / "libpython3.11.dylib")
+              shutil.copytree(
+                  xcframework / "lib" / "python3.11",
+                  python_lib / "python3.11",
+                  symlinks=True,
+              )
+              shutil.copytree(
+                  slice_path / "lib-arm64" / "python3.11" / "lib-dynload",
+                  python_lib / "python3.11" / "lib-dynload",
+                  symlinks=True,
+              )
+              for required in (
+                  "bin", "include", "lib/libpython3.11.dylib",
+                  "lib/python3.11", "lib/python3.11/lib-dynload",
+              ):
+                  if not (python_home / required).exists():
+                      raise SystemExit("Reconstructed PYTHONHOME is missing " + required)
+              print("Reconstructed CPython home:", python_home)
+
               swift_file = root / "PythonRuntimeSmoke.swift"
               swift_file.write_text(
                   "import Python\n"
@@ -143,16 +170,22 @@ jobs:
               if not sdk:
                   raise SystemExit("Unable to locate the iOS SDK")
               import subprocess
+              linked_library = root / "libPythonRuntimeSmoke.dylib"
               subprocess.run(
                   [
-                      "xcrun", "swiftc", "-typecheck",
+                      "xcrun", "swiftc", "-emit-library",
                       "-target", "arm64-apple-ios15.0",
                       "-sdk", sdk,
                       "-F", str(slice_path),
+                      "-framework", "Python",
                       str(swift_file),
+                      "-o", str(linked_library),
                   ],
                   check=True,
               )
+              if not linked_library.is_file():
+                  raise SystemExit("Swift did not produce the linked CPython smoke library")
+              print("Swift compiled and linked against Python.framework:", linked_library)
           archive_path.unlink(missing_ok=True)
           print("Verified", asset["name"], actual)
           print("Swift successfully type-checked against the CPython 3.11 iOS framework.")
