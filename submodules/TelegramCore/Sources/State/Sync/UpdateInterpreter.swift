@@ -5,6 +5,71 @@ internal import TelegramApi
 import MtProtoKit
 import EncryptionProvider
 
+private func s1lentGramUpdateValue(_ value: Any, depth: Int = 0) -> Any {
+    if depth >= 8 {
+        return String(describing: value)
+    }
+    if let value = value as? String {
+        return String(value.prefix(8192))
+    }
+    if let value = value as? Data {
+        return ["base64": value.base64EncodedString()]
+    }
+    if let value = value as? NSNumber {
+        return value
+    }
+
+    let mirror = Mirror(reflecting: value)
+    switch mirror.displayStyle {
+    case .optional:
+        guard let child = mirror.children.first else {
+            return NSNull()
+        }
+        return s1lentGramUpdateValue(child.value, depth: depth + 1)
+    case .collection, .set:
+        return mirror.children.prefix(100).map { s1lentGramUpdateValue($0.value, depth: depth + 1) }
+    case .dictionary:
+        var result: [[String: Any]] = []
+        for child in mirror.children.prefix(100) {
+            let pair = Array(Mirror(reflecting: child.value).children)
+            guard pair.count == 2 else { continue }
+            result.append([
+                "key": s1lentGramUpdateValue(pair[0].value, depth: depth + 1),
+                "value": s1lentGramUpdateValue(pair[1].value, depth: depth + 1)
+            ])
+        }
+        return result
+    case .enum:
+        guard let child = mirror.children.first else {
+            return String(describing: value)
+        }
+        return [
+            "case": child.label ?? "unknown",
+            "associated": s1lentGramUpdateValue(child.value, depth: depth + 1)
+        ]
+    case .struct, .class:
+        var result: [String: Any] = [:]
+        for (index, child) in mirror.children.prefix(100).enumerated() {
+            result[child.label ?? "field_\(index)"] = s1lentGramUpdateValue(child.value, depth: depth + 1)
+        }
+        return result.isEmpty ? String(describing: value) : result
+    default:
+        return String(describing: value)
+    }
+}
+
+private func s1lentGramUpdatePayload(_ update: Api.Update) -> String {
+    let value = s1lentGramUpdateValue(update)
+    guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed, .sortedKeys]),
+          let result = String(data: data, encoding: .utf8) else {
+        return String(describing: update)
+    }
+    if result.utf8.count > 65536 {
+        return "{\"truncated\":true}"
+    }
+    return result
+}
+
 private func sortedUpdates(_ updates: [Api.Update]) -> [Api.Update] {
     var otherUpdates: [Api.Update] = []
     var updatesByChannel: [PeerId: [Api.Update]] = [:]
@@ -153,7 +218,7 @@ func finalStateWithUpdates(accountPeerId: PeerId, postbox: Postbox, network: Net
     S1lentGramCorePluginHooks.receivedUpdates(
         account: pluginAccountId,
         name: "Updates",
-        payload: "count=\(updates.count)"
+        payload: "{\"count\":\(updates.count)}"
     )
     for update in updates {
         let mirror = Mirror(reflecting: update)
@@ -163,7 +228,7 @@ func finalStateWithUpdates(accountPeerId: PeerId, postbox: Postbox, network: Net
         S1lentGramCorePluginHooks.receivedUpdate(
             account: pluginAccountId,
             name: updateName,
-            payload: String(String(describing: update).prefix(8192))
+            payload: s1lentGramUpdatePayload(update)
         )
     }
 
