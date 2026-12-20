@@ -103,6 +103,90 @@ final class S1lentGramPluginTests: XCTestCase {
     }
 
 
+
+    private actor RuntimeTestPlugin: S1lentGramNativePlugin {
+        let descriptor = S1lentGramPluginDescriptor(
+            identifier: "sample.plugin",
+            displayName: "Sample Plugin",
+            version: "1.2.3",
+            requestedCapabilities: [.observeChatEvents]
+        )
+        private(set) var didStart = false
+        private(set) var didStop = false
+        private(set) var receivedEvents: [S1lentGramPluginEvent] = []
+
+        func start(context: S1lentGramPluginContext) async throws {
+            try context.require(.observeChatEvents)
+            self.didStart = true
+        }
+
+        func stop() async {
+            self.didStop = true
+        }
+
+        func handle(event: S1lentGramPluginEvent, context: S1lentGramPluginContext) async {
+            self.receivedEvents.append(event)
+        }
+
+        func state() -> (Bool, Bool, [S1lentGramPluginEvent]) {
+            return (self.didStart, self.didStop, self.receivedEvents)
+        }
+    }
+
+    func testRuntimeStartsEnabledNativePluginAndRoutesEvents() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginStore(directory: directory)
+        let installed = try await store.install(
+            data: Data(self.validPlugin.utf8),
+            originalFileName: "sample.plugin"
+        )
+        try await store.setEnabled(true, id: installed.manifest.id)
+
+        let plugin = RuntimeTestPlugin()
+        let runtime = S1lentGramPluginRuntime()
+        try await runtime.register(plugin)
+        let report = try await runtime.activateEnabledPlugins(
+            from: store,
+            grantsByPluginID: ["sample.plugin": [.observeChatEvents]]
+        )
+
+        XCTAssertEqual(report.started, ["sample.plugin"])
+        XCTAssertTrue(report.missingImplementations.isEmpty)
+        await runtime.dispatch(.chatOpened(peerId: 42))
+        let state = await plugin.state()
+        XCTAssertTrue(state.0)
+        XCTAssertEqual(state.2, [.chatOpened(peerId: 42)])
+
+        try await store.setEnabled(false, id: "sample.plugin")
+        _ = try await runtime.activateEnabledPlugins(from: store, grantsByPluginID: [:])
+        let stoppedState = await plugin.state()
+        XCTAssertTrue(stoppedState.1)
+        XCTAssertTrue(await runtime.activeIdentifiers().isEmpty)
+    }
+
+    func testRuntimeDoesNotStartPluginWithoutRequestedPermission() async throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let store = try S1lentGramPluginStore(directory: directory)
+        let installed = try await store.install(
+            data: Data(self.validPlugin.utf8),
+            originalFileName: "sample.plugin"
+        )
+        try await store.setEnabled(true, id: installed.manifest.id)
+
+        let runtime = S1lentGramPluginRuntime()
+        try await runtime.register(RuntimeTestPlugin())
+        let report = try await runtime.activateEnabledPlugins(from: store, grantsByPluginID: [:])
+
+        XCTAssertEqual(report.missingPermissions, ["sample.plugin"])
+        XCTAssertTrue(await runtime.activeIdentifiers().isEmpty)
+    }
+
     func testPluginContextGrantsOnlyExplicitCapabilities() {
         let context = S1lentGramPluginContext(grantedCapabilities: [.customizeAppearance])
         XCTAssertTrue(context.has(.customizeAppearance))
