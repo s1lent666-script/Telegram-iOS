@@ -9,6 +9,7 @@ on:
       - ".github/workflows/python-runtime-smoke.yml"
       - "third-party/python-apple-support/**"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginSDK.swift"
+      - "submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift"
       - "submodules/TelegramUI/Sources/ChatController.swift"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/PluginImporter.swift"
@@ -421,6 +422,7 @@ jobs:
                       "-sdk", sdk,
                       "submodules/TelegramUI/Sources/ChatController.swift",
                       "submodules/TelegramUI/Sources/AppDelegate.swift",
+                      "submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift",
                   ],
                   check=True,
               )
