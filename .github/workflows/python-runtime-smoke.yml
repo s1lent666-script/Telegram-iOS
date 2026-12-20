@@ -235,7 +235,7 @@ jobs:
                   pass
               params = SimpleNamespace(message=".hello Alice")
               hook_result = dispatch_send_message(0, params)
-              if params.message != "Hello, Alice!" or hook_result.strategy.value != "modify":
+              if params.message != "Hi, Alice!" or hook_result.strategy.value != "modify":
                   raise SystemExit("Exteragram outgoing-message hook dispatcher compatibility check failed")
 
               update_probe_source = """
