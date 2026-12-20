@@ -48,7 +48,7 @@ def _canonical(name: str) -> str:
 
 
 def _is_prerelease(value: str) -> bool:
-    return bool(re.search(r"(?:[.-]?(?:a|b|rc|alpha|beta|pre|preview|dev)\\d*)$", value, re.IGNORECASE))
+    return bool(re.search(r"(?:[.-]?(?:a|b|rc|alpha|beta|pre|preview|dev)\d*)$", value, re.IGNORECASE))
 
 
 def _version_key(value: str):
