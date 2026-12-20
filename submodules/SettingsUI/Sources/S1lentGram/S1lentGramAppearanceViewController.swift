@@ -226,6 +226,20 @@ public final class S1lentGramAppearanceViewController: ViewController {
         save.addTarget(self, action: #selector(self.saveTapped), for: .touchUpInside)
         content.addArrangedSubview(save)
 
+        let saveNamed = UIButton(type: .system)
+        saveNamed.setTitle("Сохранить как отдельную тему", for: .normal)
+        saveNamed.setTitleColor(self.appearance.uiAccentColor, for: .normal)
+        saveNamed.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        saveNamed.addTarget(self, action: #selector(self.saveNamedThemeTapped), for: .touchUpInside)
+        content.addArrangedSubview(saveNamed)
+
+        let savedThemes = UIButton(type: .system)
+        savedThemes.setTitle("Мои сохранённые темы", for: .normal)
+        savedThemes.setTitleColor(self.appearance.uiAccentColor, for: .normal)
+        savedThemes.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        savedThemes.addTarget(self, action: #selector(self.savedThemesTapped), for: .touchUpInside)
+        content.addArrangedSubview(savedThemes)
+
         let nativeTheme = UIButton(type: .system)
         nativeTheme.setTitle("Дополнительные настройки темы Telegram", for: .normal)
         nativeTheme.setTitleColor(self.appearance.uiAccentColor, for: .normal)
@@ -417,6 +431,56 @@ public final class S1lentGramAppearanceViewController: ViewController {
         }.start()
     }
 
+
+    @objc private func saveNamedThemeTapped() {
+        let alert = UIAlertController(title: "Сохранить тему", message: "Сохрани текущие цвета под своим названием.", preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = "Например, Midnight Red"
+            field.autocapitalizationType = .words
+            field.clearButtonMode = .whileEditing
+        }
+        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel))
+        alert.addAction(UIAlertAction(title: "Сохранить", style: .default) { [weak self, weak alert] _ in
+            guard let self, let name = alert?.textFields?.first?.text else { return }
+            do {
+                try self.store.saveTheme(self.appearance, named: name)
+                self.statusLabel.text = "Тема «\(name.trimmingCharacters(in: .whitespacesAndNewlines))» сохранена."
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            } catch {
+                self.statusLabel.text = error.localizedDescription
+            }
+        })
+        self.present(alert, animated: true)
+    }
+
+    @objc private func savedThemesTapped() {
+        let names = self.store.savedThemeNames()
+        guard !names.isEmpty else {
+            self.statusLabel.text = "Пока нет сохранённых тем. Сначала сохрани текущие цвета."
+            return
+        }
+        let alert = UIAlertController(title: "Мои темы", message: "Выбери тему для применения или удаления.", preferredStyle: .actionSheet)
+        for name in names {
+            alert.addAction(UIAlertAction(title: "Применить · \(name)", style: .default) { [weak self] _ in
+                guard let self, let appearance = self.store.savedTheme(named: name) else { return }
+                self.appearance = appearance
+                self.syncSliders()
+                self.updatePreview()
+                self.persistAndApply()
+                self.statusLabel.text = "Тема «\(name)» применена."
+            })
+            alert.addAction(UIAlertAction(title: "Удалить · \(name)", style: .destructive) { [weak self] _ in
+                self?.store.removeTheme(named: name)
+                self?.statusLabel.text = "Тема «\(name)» удалена."
+            })
+        }
+        alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel))
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = self.view
+            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.maxY - 40, width: 1, height: 1)
+        }
+        self.present(alert, animated: true)
+    }
 
     @objc private func saveTapped() {
         self.persistAndApply()
