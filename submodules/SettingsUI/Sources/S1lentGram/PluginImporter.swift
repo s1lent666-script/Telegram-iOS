@@ -66,13 +66,13 @@ public enum S1lentGramPluginImporter {
 
     public static func parse(data: Data) throws -> Manifest {
         guard data.count <= maximumFileSize else { throw ImportError.fileTooLarge }
-        guard let source = String(data: data, encoding: .utf8), !source.contains("\\u{0}") else {
+        guard let source = String(data: data, encoding: .utf8), !source.contains("\u{0}") else {
             throw ImportError.unreadableText
         }
 
         func stringValue(_ key: String) -> String? {
             let escaped = NSRegularExpression.escapedPattern(for: key)
-            let pattern = #"(?m)^\\s*__"# + escaped + #"__\\s*=\\s*['"]([^'"\\r\\n]*)['"]"#
+            let pattern = #"(?m)^\s*__"# + escaped + #"__\s*=\s*['"]([^'"\r\n]*)['"]"#
             guard let regex = try? NSRegularExpression(pattern: pattern),
                   let match = regex.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)),
                   let range = Range(match.range(at: 1), in: source) else { return nil }
@@ -81,12 +81,12 @@ public enum S1lentGramPluginImporter {
 
         func listValue(_ key: String) -> [String] {
             let escaped = NSRegularExpression.escapedPattern(for: key)
-            let assignment = #"(?ms)^\\s*__"# + escaped + #"__\\s*=\\s*(\\[[^\\]]*\\])"#
+            let assignment = #"(?ms)^\s*__"# + escaped + #"__\s*=\s*(\[[^\]]*\])"#
             if let regex = try? NSRegularExpression(pattern: assignment),
                let match = regex.firstMatch(in: source, range: NSRange(source.startIndex..., in: source)),
                let range = Range(match.range(at: 1), in: source) {
                 let body = String(source[range])
-                let itemPattern = #"["']([^"']+)["']"#
+                let itemPattern = #"[\"']([^\"']+)[\"']"#
                 guard let itemRegex = try? NSRegularExpression(pattern: itemPattern) else { return [] }
                 let nsRange = NSRange(body.startIndex..., in: body)
                 return itemRegex.matches(in: body, range: nsRange).compactMap {
@@ -105,6 +105,8 @@ public enum S1lentGramPluginImporter {
         }
         guard let name = stringValue("name"), !name.isEmpty else { throw ImportError.missingName }
 
+        // Every imported .plugin is executable Python, so consent to execute it
+        // is always requested even when the Exteragram file has no permission field.
         var requestedCapabilities: Set<S1lentGramPluginCapability> = [.executePython]
         if let permissions = stringValue("permissions"), !permissions.isEmpty {
             for rawPermission in permissions.split(separator: ",") {
