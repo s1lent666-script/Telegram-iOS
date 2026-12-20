@@ -404,7 +404,7 @@ jobs:
               def on_plugin_load(self):
                   self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "low", lambda: None, priority=1))
                   self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "high", lambda: "command executed", priority=50))
-                  self.add_menu_item(MenuItemData(MenuItemType.MESSAGE_CONTEXT_MENU, "Copy from plugin", lambda: copy_text("copied"), priority=10))
+                  self.add_menu_item(MenuItemData(MenuItemType.MESSAGE_CONTEXT_MENU, "Copy from plugin", lambda context: copy_text(context.text), priority=10))
           """
               load_plugin("menu_probe", menu_probe_source, ("python.execute",))
               from s1lentgram_runtime import registered_menu_items
@@ -418,6 +418,11 @@ jobs:
               native_menu = describe_registered_menu_items("message_context_menu")
               if len(native_menu) != 1 or native_menu[0]["text"] != "Copy from plugin":
                   raise SystemExit("Native Telegram message-context menu filtering failed")
+              native_menu_result = dispatch_menu_item(
+                  "menu_probe", "menu_probe:3", context=SimpleNamespace(text="selected message")
+              )
+              if native_menu_result.get("text") != "selected message":
+                  raise SystemExit("Native Telegram message context was not passed to plugin callbacks")
               menu_output = dispatch_menu_item("menu_probe", "menu_probe:2")
               if menu_output != "command executed":
                   raise SystemExit("Native menu callback invocation did not return its result")
