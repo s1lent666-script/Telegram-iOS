@@ -10,13 +10,11 @@ permissions:
   contents: write
 
 on:
-  # Manual runs remain available; changing this workflow on the project branch starts a build.
+  # Every source update on the project branch gets a fresh IPA build.
   workflow_dispatch:
   push:
     branches:
       - s1lentgram/plugin-foundation
-    paths:
-      - .github/workflows/build.yml
 
 jobs:
   build:
