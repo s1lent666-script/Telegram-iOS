@@ -7,6 +7,7 @@ public enum S1lentGramPluginCapability: String, CaseIterable, Codable, Hashable,
     case observeChatEvents = "chat.events.observe"
     case addSettings = "settings.add"
     case useDeviceMotion = "device.motion"
+    case executePython = "python.execute"
 }
 
 /// Stable metadata for a plugin implementation compiled into the application.
@@ -217,4 +218,93 @@ public actor S1lentGramPluginRuntime {
     public func activeIdentifiers() -> [String] {
         return self.activePluginIDs.sorted()
     }
+}
+
+
+/// Executes trusted Python plugin source through the embedded CPython 3.11 C API.
+///
+/// CPython runs inside the application process and is NOT a security sandbox.
+/// The host must only call this API after the user has enabled the plugin and
+/// explicitly granted the `python.execute` capability. Never pass secrets or
+/// privileged host objects into the Python environment.
+public actor S1lentGramPythonRuntime {
+    public static let maximumSourceSize = 512 * 1024
+
+    public enum RuntimeError: Error, Equatable {
+        case invalidPluginIdentifier
+        case sourceTooLarge
+        case permissionDenied
+        case interpreterNotEmbedded
+        case incompatiblePythonVersion(String)
+        case initializationFailed
+        case executionFailed(Int32)
+    }
+
+    public init() {}
+
+    /// True only when the CPython framework is linked into this build.
+    public static var isAvailable: Bool {
+        #if canImport(Python)
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    /// Execute a plugin source string after validating its identity, size and
+    /// explicit runtime permission. Each call is serialized by this actor.
+    public func execute(
+        source: String,
+        pluginID: String,
+        context: S1lentGramPluginContext
+    ) throws {
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        guard !pluginID.isEmpty,
+              pluginID.count <= 80,
+              pluginID.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            throw RuntimeError.invalidPluginIdentifier
+        }
+        guard source.utf8.count <= Self.maximumSourceSize else {
+            throw RuntimeError.sourceTooLarge
+        }
+        guard context.has(.executePython) else {
+            throw RuntimeError.permissionDenied
+        }
+
+        #if canImport(Python)
+        try self.initializeInterpreter()
+        let gilState = PyGILState_Ensure()
+        defer {
+            PyGILState_Release(gilState)
+        }
+
+        let status = source.withCString { sourcePointer in
+            PyRun_SimpleStringFlags(sourcePointer, nil)
+        }
+        guard status == 0 else {
+            throw RuntimeError.executionFailed(status)
+        }
+        #else
+        throw RuntimeError.interpreterNotEmbedded
+        #endif
+    }
+
+    #if canImport(Python)
+    private func initializeInterpreter() throws {
+        if Py_IsInitialized() == 0 {
+            Py_Initialize()
+            guard Py_IsInitialized() != 0 else {
+                throw RuntimeError.initializationFailed
+            }
+            // Release the initialization thread's GIL. Each execution call
+            // acquires/releases it with PyGILState_Ensure/Release.
+            _ = PyEval_SaveThread()
+        }
+
+        let version = String(cString: Py_GetVersion())
+        guard version.hasPrefix("3.11.") else {
+            throw RuntimeError.incompatiblePythonVersion(version)
+        }
+    }
+    #endif
 }
