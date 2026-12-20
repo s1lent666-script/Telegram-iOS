@@ -118,7 +118,8 @@ public actor S1lentGramPluginRuntime {
     ) async throws -> ActivationReport {
         let installed = try await store.installedPlugins()
         let enabledIDs = Set(installed.filter { $0.isEnabled }.map { $0.manifest.id })
-        for activeID in self.activePluginIDs where !enabledIDs.contains(activeID) {
+        let disabledActiveIDs = self.activePluginIDs.filter { !enabledIDs.contains($0) }
+        for activeID in disabledActiveIDs {
             await self.stop(id: activeID)
         }
         var started: [String] = []
