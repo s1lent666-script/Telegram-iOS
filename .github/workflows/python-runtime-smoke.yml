@@ -467,7 +467,7 @@ jobs:
                   }
                   let legacy = Data(#"{"preset":"red","accent":{"red":0.92,"green":0.16,"blue":0.22}}"#.utf8)
                   let decoded = try JSONDecoder().decode(S1lentGramAppearance.self, from: legacy)
-                  guard decoded.outgoingBubble == nil && decoded.chatBackground == nil else {
+                  guard decoded.outgoingBubble == nil && decoded.chatBackground == nil && decoded.chatBackgroundSecondary == nil else {
                       throw NSError(domain: "S1lentGramAppearanceSmoke", code: 7)
                   }
                   print("S1lentGram appearance model/store smoke tests passed.")
