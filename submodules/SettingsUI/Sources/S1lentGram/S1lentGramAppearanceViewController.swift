@@ -4,9 +4,8 @@ import TelegramCore
 import TelegramUIPreferences
 import AccountContext
 
-/// S1lentGram color editor. The selected accent is persisted locally and
-/// applied to UIKit window tinting; Telegram-owned PresentationTheme colors
-/// remain controlled by Telegram's theme engine.
+/// S1lentGram color editor. Accent and outgoing bubble colors are persisted
+/// in Telegram's native theme settings, so the theme engine updates the app UI.
 @MainActor
 public final class S1lentGramAppearanceViewController: ViewController {
     private let context: AccountContext
@@ -15,6 +14,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private let previewCard = UIView()
     private let previewTitle = UILabel()
     private let previewButton = UIButton(type: .system)
+    private let previewBubble = UILabel()
     private let redSlider = UISlider()
     private let greenSlider = UISlider()
     private let blueSlider = UISlider()
@@ -95,13 +95,26 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.previewButton.isUserInteractionEnabled = false
         self.previewButton.translatesAutoresizingMaskIntoConstraints = false
         self.previewCard.addSubview(self.previewButton)
+
+        self.previewBubble.text = "Сообщение"
+        self.previewBubble.textColor = .white
+        self.previewBubble.font = .systemFont(ofSize: 13, weight: .medium)
+        self.previewBubble.textAlignment = .center
+        self.previewBubble.layer.cornerRadius = 11
+        self.previewBubble.layer.masksToBounds = true
+        self.previewBubble.translatesAutoresizingMaskIntoConstraints = false
+        self.previewCard.addSubview(self.previewBubble)
         NSLayoutConstraint.activate([
             self.previewTitle.leadingAnchor.constraint(equalTo: self.previewCard.leadingAnchor, constant: 16),
             self.previewTitle.topAnchor.constraint(equalTo: self.previewCard.topAnchor, constant: 16),
             self.previewButton.leadingAnchor.constraint(equalTo: self.previewCard.leadingAnchor, constant: 16),
             self.previewButton.bottomAnchor.constraint(equalTo: self.previewCard.bottomAnchor, constant: -14),
             self.previewButton.heightAnchor.constraint(equalToConstant: 36),
-            self.previewButton.widthAnchor.constraint(equalToConstant: 142)
+            self.previewButton.widthAnchor.constraint(equalToConstant: 142),
+            self.previewBubble.trailingAnchor.constraint(equalTo: self.previewCard.trailingAnchor, constant: -16),
+            self.previewBubble.centerYAnchor.constraint(equalTo: self.previewCard.centerYAnchor),
+            self.previewBubble.widthAnchor.constraint(equalToConstant: 110),
+            self.previewBubble.heightAnchor.constraint(equalToConstant: 38)
         ])
 
         let presetTitle = self.sectionTitle("Готовые цвета")
@@ -281,6 +294,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private func updatePreview() {
         let color = self.appearance.uiAccentColor
         self.previewButton.backgroundColor = color
+        self.previewBubble.backgroundColor = self.appearance.outgoingBubble?.uiColor ?? color
         self.redSlider.minimumTrackTintColor = color
         self.greenSlider.minimumTrackTintColor = color
         self.blueSlider.minimumTrackTintColor = color
@@ -351,8 +365,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
     }
 }
 
-/// Applies the accent to UIKit chrome. Telegram custom-drawn theme surfaces
-/// still need to be connected to PresentationTheme for complete recoloring.
+/// Keeps UIKit-owned controls in sync with the accent stored in Telegram's theme settings.
 @MainActor
 public enum S1lentGramAppearanceApplier {
     public static func apply(_ appearance: S1lentGramAppearance) {
