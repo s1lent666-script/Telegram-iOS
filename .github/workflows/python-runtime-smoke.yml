@@ -117,6 +117,17 @@ jobs:
               lib_dynload = slice_path / "lib-arm64" / "python3.11" / "lib-dynload"
               if not lib_dynload.is_dir():
                   raise SystemExit("Device native Python extension modules are missing")
+              module_directory = framework / "Modules"
+              module_directory.mkdir(exist_ok=True)
+              (module_directory / "module.modulemap").write_text(
+                  'framework module Python {\\n'
+                  '  umbrella header "Python.h"\\n'
+                  '  export *\\n'
+                  '  module * { export * }\\n'
+                  '}\\n',
+                  encoding="utf-8",
+              )
+
               swift_file = root / "PythonRuntimeSmoke.swift"
               swift_file.write_text(
                   "import Python\n"
