@@ -363,9 +363,151 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         let capabilitySummary = requested.isEmpty ? "Без дополнительных разрешений" : "Запрос: " + requested.joined(separator: ", ")
         content.secondaryText = "\(plugin.manifest.version) • \(plugin.manifest.author)\n\(capabilitySummary)"
         content.secondaryTextProperties.numberOfLines = 2
+        content.secondaryText = "\(plugin.isEnabled ? "Включён" : "Выключен") • \(plugin.manifest.version) • \(plugin.manifest.author)\\n\(capabilitySummary)"
+        content.secondaryTextProperties.numberOfLines = 2
         cell.contentConfiguration = content
-        cell.accessoryType = plugin.isEnabled ? .checkmark : .none
+        cell.accessoryType = .detailButton
         return cell
+    }
+
+    public func tableView(_ tableView: UITableView, accessoryButtonTappedForRowWith indexPath: IndexPath) {
+        guard self.plugins.indices.contains(indexPath.row) else { return }
+        let plugin = self.plugins[indexPath.row]
+        guard plugin.isEnabled else {
+            self.showImportError(NSError(
+                domain: "S1lentGramPluginSettings",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Сначала включи плагин, чтобы открыть его настройки."]
+            ))
+            return
+        }
+        self.presentPluginSettings(for: plugin)
+    }
+
+    private func presentPluginSettings(for plugin: S1lentGramPluginStore.InstalledPlugin) {
+        let descriptors = S1lentGramPythonRuntime.settingsDescriptors(pluginID: plugin.manifest.id)
+        guard !descriptors.isEmpty else {
+            self.showImportError(NSError(
+                domain: "S1lentGramPluginSettings",
+                code: 2,
+                userInfo: [NSLocalizedDescriptionKey: "У этого плагина нет доступных настроек или он не предоставляет поддерживаемые элементы."]
+            ))
+            return
+        }
+
+        let staticText = descriptors.compactMap { item -> String? in
+            let type = item["type"] as? String ?? ""
+            let title = item["text"] as? String ?? ""
+            let detail = item["subtext"] as? String ?? ""
+            switch type {
+            case "header":
+                return title.isEmpty ? nil : title
+            case "divider":
+                return title.isEmpty ? "────────" : "— \(title) —"
+            case "text":
+                return [title, detail].filter { !$0.isEmpty }.joined(separator: "\\n")
+            case "unsupported":
+                return "Недоступно: \(title)"
+            default:
+                return nil
+            }
+        }
+        let alert = UIAlertController(
+            title: "Настройки · \(plugin.manifest.name)",
+            message: staticText.isEmpty ? nil : staticText.joined(separator: "\\n"),
+            preferredStyle: .actionSheet
+        )
+        for item in descriptors {
+            let type = item["type"] as? String ?? ""
+            let key = item["key"] as? String ?? ""
+            let title = item["text"] as? String ?? key
+            switch type {
+            case "switch":
+                let value = item["value"] as? Bool ?? false
+                alert.addAction(UIAlertAction(
+                    title: "\(title): \(value ? "Вкл" : "Выкл")",
+                    style: .default
+                ) { _ in
+                    self.savePluginSetting(plugin, key: key, value: !value)
+                })
+            case "selector":
+                let items = item["items"] as? [String] ?? []
+                let selected = item["value"] as? Int ?? 0
+                alert.addAction(UIAlertAction(
+                    title: "\(title): \(items.indices.contains(selected) ? items[selected] : "Выбрать")",
+                    style: .default
+                ) { _ in
+                    self.presentPluginSelector(plugin, key: key, title: title, items: items)
+                })
+            case "input", "edit_text":
+                let value = item["value"] as? String ?? ""
+                alert.addAction(UIAlertAction(
+                    title: "\(title): \(value.isEmpty ? "Не задано" : value)",
+                    style: .default
+                ) { _ in
+                    self.presentPluginTextInput(plugin, key: key, title: title, value: value)
+                })
+            default:
+                continue
+            }
+        }
+        alert.addAction(UIAlertAction(title: "Закрыть", style: .cancel))
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = self.view
+            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1.0, height: 1.0)
+        }
+        self.present(alert, animated: true)
+    }
+
+    private func savePluginSetting(_ plugin: S1lentGramPluginStore.InstalledPlugin, key: String, value: Any) {
+        do {
+            try S1lentGramPythonRuntime.updatePluginSetting(pluginID: plugin.manifest.id, key: key, value: value)
+            self.presentPluginSettings(for: plugin)
+        } catch {
+            self.showImportError(error)
+        }
+    }
+
+    private func presentPluginSelector(
+        _ plugin: S1lentGramPluginStore.InstalledPlugin,
+        key: String,
+        title: String,
+        items: [String]
+    ) {
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .actionSheet)
+        for (index, item) in items.enumerated() {
+            alert.addAction(UIAlertAction(title: item, style: .default) { _ in
+                self.savePluginSetting(plugin, key: key, value: index)
+            })
+        }
+        alert.addAction(UIAlertAction(title: "Назад", style: .cancel) { _ in
+            self.presentPluginSettings(for: plugin)
+        })
+        if let popover = alert.popoverPresentationController {
+            popover.sourceView = self.view
+            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1.0, height: 1.0)
+        }
+        self.present(alert, animated: true)
+    }
+
+    private func presentPluginTextInput(
+        _ plugin: S1lentGramPluginStore.InstalledPlugin,
+        key: String,
+        title: String,
+        value: String
+    ) {
+        let alert = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+        alert.addTextField { field in
+            field.text = value
+            field.clearButtonMode = .whileEditing
+        }
+        alert.addAction(UIAlertAction(title: "Отмена", style: .cancel) { _ in
+            self.presentPluginSettings(for: plugin)
+        })
+        alert.addAction(UIAlertAction(title: "Сохранить", style: .default) { _ in
+            self.savePluginSetting(plugin, key: key, value: alert.textFields?.first?.text ?? "")
+        })
+        self.present(alert, animated: true)
     }
 }
 
