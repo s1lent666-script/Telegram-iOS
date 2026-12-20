@@ -17,28 +17,6 @@ extension AccountStateManager.Impl {
         let queue = self.queue
         let replayer = self.replayer
 
-        // Hooks are observational only: Telegram's pts/qts/seq ordering and replay remain authoritative.
-        let pluginAccountId = accountPeerId.id._internalGetInt64Value()
-        for group in groups {
-            let groupPayload = String(describing: group)
-            S1lentGramCorePluginHooks.receivedUpdates(
-                account: pluginAccountId,
-                name: "UpdateGroup",
-                payload: String(groupPayload.prefix(8192))
-            )
-            for update in group.updates {
-                let mirror = Mirror(reflecting: update)
-                let updateName = mirror.children.first?.label
-                    ?? String(describing: update).split(separator: "(", maxSplits: 1).first.map(String.init)
-                    ?? "unknown"
-                S1lentGramCorePluginHooks.receivedUpdate(
-                    account: pluginAccountId,
-                    name: updateName,
-                    payload: String(String(describing: update).prefix(8192))
-                )
-            }
-        }
-
         let signal = initialStateWithUpdateGroups(postbox: postbox, groups: groups)
         |> mapToSignal { [weak self] state -> Signal<(AccountReplayedFinalState?, AccountFinalState), NoError> in
             return finalStateWithUpdateGroups(accountPeerId: accountPeerId, postbox: postbox, network: network, state: state, groups: groups, asyncResetChannels: nil)
