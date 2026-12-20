@@ -199,6 +199,27 @@ jobs:
               if not sdk:
                   raise SystemExit("Unable to locate the iOS SDK")
               import subprocess
+              core_sources = [
+                  Path("submodules/SettingsUI/Sources/S1lentGram/PluginSDK.swift"),
+                  Path("submodules/SettingsUI/Sources/S1lentGram/PluginImporter.swift"),
+                  Path("submodules/SettingsUI/Sources/S1lentGram/PluginStore.swift"),
+                  Path("submodules/SettingsUI/Sources/S1lentGram/PluginPermissionStore.swift"),
+              ]
+              for source_path in core_sources:
+                  if not source_path.is_file():
+                      raise SystemExit("Missing S1lentGram core source: " + str(source_path))
+              subprocess.run(
+                  [
+                      "xcrun", "swiftc", "-typecheck",
+                      "-target", "arm64-apple-ios15.0",
+                      "-sdk", sdk,
+                      "-F", str(slice_path),
+                      "-framework", "Python",
+                      *[str(source_path) for source_path in core_sources],
+                  ],
+                  check=True,
+              )
+              print("S1lentGram core Swift sources passed iOS type-check.")
               linked_library = root / "libPythonRuntimeSmoke.dylib"
               subprocess.run(
                   [
