@@ -1,4 +1,5 @@
 """Lifecycle loader and dispatchers for send, request, update, and app-event hooks on iOS."""
+import inspect
 import re
 import sys
 import types
@@ -372,8 +373,8 @@ def describe_plugin_menu_items(plugin_id):
     return result
 
 
-def dispatch_menu_item(plugin_id, item_id, long_click=False):
-    """Invoke one registered menu callback and return its optional display result."""
+def dispatch_menu_item(plugin_id, item_id, long_click=False, context=None):
+    """Invoke one menu callback, passing native context only when its signature accepts it."""
     loaded = _loaded.get(plugin_id)
     if loaded is None or loaded[1] is None:
         raise KeyError("Plugin is not loaded")
@@ -383,4 +384,14 @@ def dispatch_menu_item(plugin_id, item_id, long_click=False):
     callback = item.on_long_click if long_click and callable(item.on_long_click) else item.on_click
     if not callable(callback):
         raise TypeError("Plugin menu item has no callable action")
-    return callback()
+    accepts_context = False
+    if context is not None:
+        try:
+            parameters = inspect.signature(callback).parameters.values()
+            accepts_context = any(
+                parameter.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.VAR_POSITIONAL)
+                for parameter in parameters
+            )
+        except (TypeError, ValueError):
+            accepts_context = False
+    return callback(context) if accepts_context else callback()
