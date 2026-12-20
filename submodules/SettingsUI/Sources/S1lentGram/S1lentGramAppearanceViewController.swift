@@ -44,6 +44,17 @@ public final class S1lentGramAppearanceViewController: ViewController {
         fatalError("init(coder:) has not been implemented")
     }
 
+    public override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        // The native Telegram theme editor can change the active theme while this screen is underneath it.
+        // Re-apply S1lentGram colors whenever this editor becomes visible again.
+        self.appearance = self.store.load()
+        self.syncSliders()
+        self.updatePreview()
+        self.applyTelegramTheme()
+        S1lentGramAppearanceApplier.apply(self.appearance)
+    }
+
     public override func viewDidLoad() {
         super.viewDidLoad()
         self.appearance = self.store.load()
