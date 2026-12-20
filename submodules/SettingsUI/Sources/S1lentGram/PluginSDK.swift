@@ -416,13 +416,12 @@ public actor S1lentGramPythonRuntime {
         let encodedPayload = Data(payload.utf8).base64EncodedString()
         let script = """
         import base64 as _b64
-        import types as _types
         import s1lentgram_runtime as _runtime
         _update_name = _b64.b64decode('\(encodedName)').decode('utf-8')
         _update_payload = _b64.b64decode('\(encodedPayload)').decode('utf-8')
         _runtime.dispatch_update(
             _update_name, \(account),
-            _types.SimpleNamespace(name=_update_name, payload=_update_payload)
+            _runtime.make_native_update(_update_name, _update_payload)
         )
         """
         _ = script.withCString { PyRun_SimpleStringFlags($0, nil) }
@@ -439,13 +438,12 @@ public actor S1lentGramPythonRuntime {
         let encodedPayload = Data(payload.utf8).base64EncodedString()
         let script = """
         import base64 as _b64
-        import types as _types
         import s1lentgram_runtime as _runtime
         _updates_name = _b64.b64decode('\(encodedName)').decode('utf-8')
         _updates_payload = _b64.b64decode('\(encodedPayload)').decode('utf-8')
         _runtime.dispatch_updates(
             _updates_name, \(account),
-            _types.SimpleNamespace(name=_updates_name, payload=_updates_payload)
+            _runtime.make_native_update(_updates_name, _updates_payload)
         )
         """
         _ = script.withCString { PyRun_SimpleStringFlags($0, nil) }
