@@ -97,16 +97,26 @@ jobs:
                               raise SystemExit("Unsafe link in CPython archive")
                   archive.extractall(root)
 
-              candidates = [item for item in root.rglob("Python.xcframework") if item.is_dir()]
-              if len(candidates) != 1:
-                  raise SystemExit("Python.xcframework missing or ambiguous in release archive")
-              slice_path = candidates[0] / "ios-arm64"
+              xcframework = root / "Python.xcframework"
+              print(
+                  "Extracted XCFramework root:",
+                  "exists=", xcframework.exists(),
+                  "is_dir=", xcframework.is_dir(),
+                  "is_symlink=", xcframework.is_symlink(),
+                  "link_target=", os.readlink(xcframework) if xcframework.is_symlink() else None,
+              )
+              if not xcframework.exists() or not xcframework.is_dir():
+                  raise SystemExit("Python.xcframework was not extracted as a directory")
+              slice_path = xcframework / "ios-arm64"
               framework = slice_path / "Python.framework"
               if not framework.is_dir():
                   raise SystemExit("iOS device Python.framework is missing")
-              for required in ("bin", "include", "lib/python3.11"):
-                  if not (slice_path / required).is_dir():
-                      raise SystemExit("Python home is missing " + required)
+              standard_library = xcframework / "lib" / "python3.11"
+              if not standard_library.is_dir():
+                  raise SystemExit("Shared Python 3.11 standard library is missing")
+              lib_dynload = slice_path / "lib-arm64" / "python3.11" / "lib-dynload"
+              if not lib_dynload.is_dir():
+                  raise SystemExit("Device native Python extension modules are missing")
               swift_file = root / "PythonRuntimeSmoke.swift"
               swift_file.write_text(
                   "import Python\n"
