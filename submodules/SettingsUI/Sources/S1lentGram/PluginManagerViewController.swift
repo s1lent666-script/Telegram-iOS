@@ -201,6 +201,8 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 message = "Не удалось запустить интерпретатор Python."
             case .executionFailed:
                 message = "Во время выполнения Python-плагина произошла ошибка."
+            case let .dependencyInstallationFailed(details):
+                message = "Не удалось установить зависимости плагина: " + details
             }
         } else if let managerError = error as? ManagerError {
             switch managerError {
