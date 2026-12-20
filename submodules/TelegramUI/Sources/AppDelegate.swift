@@ -345,7 +345,25 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         CrashReportCollector.shared.start()
         // Before any account asks for the speech model list: the library's version and this build.
         ChatInputDictationModels.registerClient()
-        
+
+        // Restore explicitly enabled Python plugins after the persistent stores
+        // are available. Runtime activation re-checks every saved permission.
+        Task { @MainActor in
+            do {
+                let pluginStore = try S1lentGramPluginStore()
+                let permissionStore = try S1lentGramPluginPermissionStore()
+                let failed = try await S1lentGramPythonRuntime.shared.activateEnabledPlugins(
+                    from: pluginStore,
+                    permissionStore: permissionStore
+                )
+                if !failed.isEmpty {
+                    NSLog("S1lentGram: failed to restore plugins: %@", failed.joined(separator: ", "))
+                }
+            } catch {
+                NSLog("S1lentGram: plugin restoration failed: %@", String(describing: error))
+            }
+        }
+
         let _ = voipTokenPromise.get().start(next: { token in
             self.voipDeviceToken.set(.single(token))
         })
