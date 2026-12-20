@@ -39,6 +39,127 @@ jobs:
           cp -R $GITHUB_WORKSPACE /Users/Shared/
           mv /Users/Shared/$(basename $GITHUB_WORKSPACE) /Users/Shared/telegram-ios
 
+      - name: Fetch and verify CPython 3.11 iOS runtime
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import posixpath
+          import shutil
+          import tarfile
+          import tempfile
+          import urllib.request
+          from pathlib import Path, PurePosixPath
+
+          repository = Path("/Users/Shared/telegram-ios/third-party/python-apple-support")
+          repository.mkdir(parents=True, exist_ok=True)
+
+          release_url = "https://api.github.com/repos/beeware/Python-Apple-support/releases/tags/3.11-b13"
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "User-Agent": "S1lentGram-CI",
+          }
+          token = os.environ.get("GITHUB_TOKEN")
+          if token:
+              headers["Authorization"] = "Bearer " + token
+
+          request = urllib.request.Request(release_url, headers=headers)
+          with urllib.request.urlopen(request, timeout=60) as response:
+              release = json.load(response)
+
+          assets = [
+              asset for asset in release.get("assets", [])
+              if asset.get("name", "").startswith("Python-3.11-iOS-support.")
+              and asset.get("name", "").endswith(".tar.gz")
+          ]
+          if len(assets) != 1:
+              raise SystemExit(
+                  "Expected exactly one CPython 3.11 iOS support archive; found: "
+                  + ", ".join(asset.get("name", "<unnamed>") for asset in assets)
+              )
+
+          asset = assets[0]
+          expected_digest = asset.get("digest")
+          if not expected_digest or not expected_digest.startswith("sha256:"):
+              raise SystemExit(
+                  "GitHub did not publish a SHA-256 digest for " + asset["name"]
+                  + "; refusing to download an unverified runtime."
+              )
+
+          archive_path = repository / "Python-Apple-support.tar.gz"
+          download_request = urllib.request.Request(
+              asset["browser_download_url"],
+              headers={"User-Agent": "S1lentGram-CI"},
+          )
+          digest = hashlib.sha256()
+          with urllib.request.urlopen(download_request, timeout=300) as response:
+              with archive_path.open("wb") as output:
+                  while True:
+                      chunk = response.read(1024 * 1024)
+                      if not chunk:
+                          break
+                      output.write(chunk)
+                      digest.update(chunk)
+
+          actual_digest = "sha256:" + digest.hexdigest()
+          if actual_digest != expected_digest:
+              raise SystemExit(
+                  "CPython archive checksum mismatch: expected "
+                  + expected_digest + ", received " + actual_digest
+              )
+
+          with tempfile.TemporaryDirectory(prefix="s1lentgram-python-") as temporary:
+              temporary_path = Path(temporary)
+              with tarfile.open(archive_path, "r:gz") as archive:
+                  for member in archive.getmembers():
+                      member_path = PurePosixPath(member.name)
+                      if member_path.is_absolute() or ".." in member_path.parts:
+                          raise SystemExit("Unsafe path in CPython archive: " + member.name)
+                      if member.issym() or member.islnk():
+                          target = PurePosixPath(member.linkname)
+                          resolved = posixpath.normpath(
+                              str(member_path.parent / target)
+                          )
+                          if target.is_absolute() or resolved == ".." or resolved.startswith("../"):
+                              raise SystemExit("Unsafe link in CPython archive: " + member.name)
+                  archive.extractall(temporary_path)
+
+              candidates = [
+                  path for path in temporary_path.rglob("Python.xcframework")
+                  if path.is_dir()
+              ]
+              if len(candidates) != 1:
+                  raise SystemExit(
+                      "Expected one Python.xcframework in the verified archive; found "
+                      + str(len(candidates))
+                  )
+
+              device_slice = candidates[0] / "ios-arm64"
+              framework = device_slice / "Python.framework"
+              if not framework.is_dir():
+                  raise SystemExit("The CPython archive has no iOS device Python.framework")
+              for directory in ("bin", "include", "lib"):
+                  if not (device_slice / directory).is_dir():
+                      raise SystemExit("The CPython iOS slice is missing " + directory + "/")
+              standard_library = device_slice / "lib" / "python3.11"
+              if not standard_library.is_dir():
+                  raise SystemExit("The CPython archive is missing the Python 3.11 standard library")
+
+              destination = repository / "Python.xcframework"
+              if destination.exists():
+                  shutil.rmtree(destination)
+              shutil.copytree(candidates[0], destination, symlinks=True)
+
+          archive_path.unlink()
+          print("Verified BeeWare CPython 3.11-b13:", asset["name"])
+          print("SHA-256:", actual_digest)
+          print("Embedded iOS device slice:", destination / "ios-arm64")
+          PY
+
       - name: Build the App
         run: |
           set -x
