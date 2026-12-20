@@ -346,6 +346,23 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         // Before any account asks for the speech model list: the library's version and this build.
         ChatInputDictationModels.registerClient()
 
+        // Install the Core -> SettingsUI bridge without creating a TelegramCore dependency on Python.
+        S1lentGramCorePluginHooks.install(
+            preRequest: { name, payload in
+                let result = S1lentGramPythonRuntime.dispatchPreRequest(account: 0, name: name, payload: payload)
+                return S1lentGramCorePluginHooks.RequestDecision(payload: result.payload, cancelled: result.cancelled)
+            },
+            postRequest: { name, payload, error in
+                return S1lentGramPythonRuntime.dispatchPostRequest(account: 0, name: name, payload: payload, error: error)
+            },
+            update: { account, name, payload in
+                S1lentGramPythonRuntime.dispatchUpdate(account: account, name: name, payload: payload)
+            },
+            updates: { account, name, payload in
+                S1lentGramPythonRuntime.dispatchUpdatesContainer(account: account, name: name, payload: payload)
+            }
+        )
+
         // Restore explicitly enabled Python plugins after the persistent stores
         // are available. Runtime activation re-checks every saved permission.
         Task { @MainActor in
@@ -2292,6 +2309,14 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         //cancelWindowPanGestures(view: self.mainWindow.hostView.containerView)
     }
     
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        S1lentGramPythonRuntime.dispatchAppEvent("resume")
+    }
+
+    func applicationWillResignActive(_ application: UIApplication) {
+        S1lentGramPythonRuntime.dispatchAppEvent("pause")
+    }
+
     func applicationWillTerminate(_ application: UIApplication) {
         S1lentGramPythonRuntime.dispatchAppEvent("stop")
         Logger.shared.log("App \(self.episodeId)", "terminating")
