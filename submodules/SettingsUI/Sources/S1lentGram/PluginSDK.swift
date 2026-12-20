@@ -4,7 +4,7 @@ import Darwin
 import Python
 #endif
 
-/// Capabilities are explicit permissions requested by a native S1lentGram plugin.
+/// Capabilities are explicit permissions requested by an installed S1lentGram plugin.
 public enum S1lentGramPluginCapability: String, CaseIterable, Codable, Hashable, Sendable {
     case readProfile = "profile.read"
     case customizeAppearance = "appearance.customize"
@@ -66,7 +66,8 @@ public enum S1lentGramPluginEvent: Sendable, Equatable {
 }
 
 /// Native plugin implementations are compiled into the signed application.
-/// The host never evaluates imported Python, Java, DEX, or arbitrary binaries.
+/// Imported Python source is handled separately by S1lentGramPythonRuntime,
+/// and only after explicit user approval of the plugin's requested capabilities.
 public protocol S1lentGramNativePlugin: Sendable {
     var descriptor: S1lentGramPluginDescriptor { get }
     func start(context: S1lentGramPluginContext) async throws
