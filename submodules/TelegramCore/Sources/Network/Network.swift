@@ -15,7 +15,7 @@ import EncryptionProvider
 /// A dependency-inversion bridge: TelegramCore never imports the SettingsUI/Python runtime.
 /// The application installs handlers after its plugin runtime has initialized.
 public enum S1lentGramCorePluginHooks {
-    public struct RequestDecision {
+    public struct RequestDecision: Sendable {
         public let payload: Data?
         public let cancelled: Bool
 
@@ -25,11 +25,15 @@ public enum S1lentGramCorePluginHooks {
         }
     }
 
-    private static let lock = NSLock()
-    private static var preRequestHandler: ((String, Data) -> RequestDecision)?
-    private static var postRequestHandler: ((String, Data?, String?) -> Data?)?
-    private static var updateHandler: ((Int64, String, String) -> Void)?
-    private static var updatesHandler: ((Int64, String, String) -> Void)?
+    private final class Storage: @unchecked Sendable {
+        let lock = NSLock()
+        var preRequestHandler: ((String, Data) -> RequestDecision)?
+        var postRequestHandler: ((String, Data?, String?) -> Data?)?
+        var updateHandler: ((Int64, String, String) -> Void)?
+        var updatesHandler: ((Int64, String, String) -> Void)?
+    }
+
+    private static let storage = Storage()
 
     public static func install(
         preRequest: ((String, Data) -> RequestDecision)?,
@@ -37,39 +41,39 @@ public enum S1lentGramCorePluginHooks {
         update: ((Int64, String, String) -> Void)?,
         updates: ((Int64, String, String) -> Void)?
     ) {
-        self.lock.lock()
-        self.preRequestHandler = preRequest
-        self.postRequestHandler = postRequest
-        self.updateHandler = update
-        self.updatesHandler = updates
-        self.lock.unlock()
+        self.storage.lock.lock()
+        self.storage.preRequestHandler = preRequest
+        self.storage.postRequestHandler = postRequest
+        self.storage.updateHandler = update
+        self.storage.updatesHandler = updates
+        self.storage.lock.unlock()
     }
 
     fileprivate static func beforeRequest(name: String, payload: Data) -> RequestDecision {
-        self.lock.lock()
-        let handler = self.preRequestHandler
-        self.lock.unlock()
+        self.storage.lock.lock()
+        let handler = self.storage.preRequestHandler
+        self.storage.lock.unlock()
         return handler?(name, payload) ?? RequestDecision()
     }
 
     fileprivate static func afterRequest(name: String, payload: Data?, error: String?) -> Data? {
-        self.lock.lock()
-        let handler = self.postRequestHandler
-        self.lock.unlock()
+        self.storage.lock.lock()
+        let handler = self.storage.postRequestHandler
+        self.storage.lock.unlock()
         return handler?(name, payload, error)
     }
 
     static func receivedUpdate(account: Int64, name: String, payload: String) {
-        self.lock.lock()
-        let handler = self.updateHandler
-        self.lock.unlock()
+        self.storage.lock.lock()
+        let handler = self.storage.updateHandler
+        self.storage.lock.unlock()
         handler?(account, name, payload)
     }
 
     static func receivedUpdates(account: Int64, name: String, payload: String) {
-        self.lock.lock()
-        let handler = self.updatesHandler
-        self.lock.unlock()
+        self.storage.lock.lock()
+        let handler = self.storage.updatesHandler
+        self.storage.lock.unlock()
         handler?(account, name, payload)
     }
 }
