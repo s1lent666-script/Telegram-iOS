@@ -350,6 +350,14 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             return "Открытие внешних ссылок"
         case .deviceHaptics:
             return "Тактильная отдача"
+        case .deviceInfoRead:
+            return "Информация об устройстве"
+        case .systemDialog:
+            return "Системные диалоги"
+        case .notificationsPost:
+            return "Локальные уведомления"
+        case .sharePresent:
+            return "Системное меню «Поделиться»"
         }
     }
 
