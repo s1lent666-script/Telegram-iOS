@@ -44,7 +44,7 @@ The Python compatibility layer is connected to the app's real Telegram pipelines
 
 - **pre_request_hook** runs before a serialized MTProto request is submitted. The request object exposes `name` and `payload`; `payload` is Base64-encoded TL bytes. A hook may return `HookResult(request=request, strategy=MODIFY)` or `HookResult(strategy=CANCEL)`. Only change serialized payloads when the plugin understands the exact Telegram TL constructor and schema. Request-hook `account` is currently `0` (the Network layer does not expose the account record identifier).
 - **post_request_hook** runs after a response or network error. The response exposes the request name and Base64-encoded response bytes. A replacement response payload is passed through the normal TL parser; invalid data can cause the request to fail.
-- **on_update_hook** receives each incoming Telegram update constructor name and a bounded textual representation.
+- **on_update_hook** receives each incoming Telegram update constructor name and a bounded structured snapshot of the update fields.
 - **on_updates_hook** receives an `Updates` container notification. Update hooks are observational on iOS: they cannot cancel or rewrite authoritative `pts`, `qts`, or `seq` state transitions.
 
 Loaded plugin menu items are exposed in native message, chat, and profile context menus. Callbacks that accept one argument receive a small native context object (for example `message_id`, `peer_id`, `text`, or `peer_title`). Menu callbacks may return a declarative native action.
