@@ -83,6 +83,9 @@ jobs:
           with tempfile.TemporaryDirectory(prefix="s1lentgram-cpython-smoke-") as directory:
               root = Path(directory)
               with tarfile.open(archive_path, "r:gz") as archive:
+                  member_names = archive.getnames()
+                  print("Archive top-level entries:", sorted(set(name.split("/")[0] for name in member_names))[:80])
+                  print("Archive Python/framework entries:", [name for name in member_names if "Python.xcframework" in name or "ios-arm64" in name][:100])
                   for member in archive.getmembers():
                       name = PurePosixPath(member.name)
                       if name.is_absolute() or ".." in name.parts:
