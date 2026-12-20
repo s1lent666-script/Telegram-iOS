@@ -23,6 +23,7 @@ on:
       - "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
       - "submodules/TelegramCore/Sources/Network/Network.swift"
       - "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift"
+      - "submodules/TelegramCore/Sources/State/AccountStateManager.swift"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
       - "submodules/TelegramUI/Sources/SceneDelegate.swift"
       - "Telegram/Telegram-iOS/Info.plist"
@@ -207,8 +208,10 @@ jobs:
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
               from s1lentgram_runtime import (
                   load_plugin, unload_plugin, dispatch_send_message,
+                  dispatch_pre_request, dispatch_post_request,
                   dispatch_update, dispatch_updates, dispatch_app_event,
-                  describe_plugin_settings, update_plugin_setting, _loaded
+                  describe_plugin_settings, update_plugin_setting,
+                  describe_registered_menu_items, _loaded
               )
               from base_plugin import BasePlugin, HookResult, HookStrategy
               from s1lentgram_dependencies import (
@@ -395,10 +398,12 @@ jobs:
 
               menu_probe_source = """
           from base_plugin import BasePlugin, MenuItemData, MenuItemType
+          from s1lentgram_ios import copy_text
           class MenuProbe(BasePlugin):
               def on_plugin_load(self):
                   self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "low", lambda: None, priority=1))
                   self.add_menu_item(MenuItemData(MenuItemType.MAIN_MENU, "high", lambda: "command executed", priority=50))
+                  self.add_menu_item(MenuItemData(MenuItemType.MESSAGE_CONTEXT_MENU, "Copy from plugin", lambda: copy_text("copied"), priority=10))
           """
               load_plugin("menu_probe", menu_probe_source, ("python.execute",))
               from s1lentgram_runtime import registered_menu_items
@@ -407,8 +412,11 @@ jobs:
                   raise SystemExit("Plugin menu priority ordering failed")
               from s1lentgram_runtime import describe_plugin_menu_items, dispatch_menu_item
               menu_probe_items = describe_plugin_menu_items("menu_probe")
-              if len(menu_probe_items) != 2 or menu_probe_items[0]["text"] != "high":
+              if len(menu_probe_items) != 3 or menu_probe_items[0]["text"] != "high":
                   raise SystemExit("Native plugin menu descriptors were not exported in priority order")
+              native_menu = describe_registered_menu_items("message_context_menu")
+              if len(native_menu) != 1 or native_menu[0]["text"] != "Copy from plugin":
+                  raise SystemExit("Native Telegram message-context menu filtering failed")
               menu_output = dispatch_menu_item("menu_probe", "menu_probe:2")
               if menu_output != "command executed":
                   raise SystemExit("Native menu callback invocation did not return its result")
@@ -670,6 +678,7 @@ jobs:
                       "submodules/TelegramUI/Sources/AppDelegate.swift",
                       "submodules/TelegramCore/Sources/Network/Network.swift",
                       "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift",
+                      "submodules/TelegramCore/Sources/State/AccountStateManager.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAIViewController.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceViewController.swift",
