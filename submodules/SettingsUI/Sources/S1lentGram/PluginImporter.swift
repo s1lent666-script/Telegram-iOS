@@ -13,10 +13,32 @@ public enum S1lentGramPluginImporter {
         public let summary: String
         public let appVersion: String?
         public let sdkVersion: String?
+        public let requestedCapabilities: Set<S1lentGramPluginCapability>
+
+        private enum CodingKeys: String, CodingKey {
+            case id, name, version, author, summary, appVersion, sdkVersion, requestedCapabilities
+        }
+
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try container.decode(String.self, forKey: .id)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.version = try container.decode(String.self, forKey: .version)
+            self.author = try container.decode(String.self, forKey: .author)
+            self.summary = try container.decode(String.self, forKey: .summary)
+            self.appVersion = try container.decodeIfPresent(String.self, forKey: .appVersion)
+            self.sdkVersion = try container.decodeIfPresent(String.self, forKey: .sdkVersion)
+            // Backward compatible with plugin records created before capability metadata existed.
+            self.requestedCapabilities = try container.decodeIfPresent(
+                Set<S1lentGramPluginCapability>.self,
+                forKey: .requestedCapabilities
+            ) ?? []
+        }
     }
 
     public enum ImportError: Error {
         case fileTooLarge, unreadableText, missingIdentifier, invalidIdentifier, missingName, unsupportedFileType
+        case unsupportedCapability
     }
 
     public static func parse(data: Data) throws -> Manifest {
@@ -41,10 +63,22 @@ public enum S1lentGramPluginImporter {
         }
         guard let name = value("name"), !name.isEmpty else { throw ImportError.missingName }
 
+        var requestedCapabilities = Set<S1lentGramPluginCapability>()
+        if let permissions = value("permissions"), !permissions.isEmpty {
+            for rawPermission in permissions.split(separator: ",") {
+                let permission = rawPermission.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let capability = S1lentGramPluginCapability(rawValue: permission) else {
+                    throw ImportError.unsupportedCapability
+                }
+                requestedCapabilities.insert(capability)
+            }
+        }
+
         return Manifest(
             id: id, name: name, version: value("version") ?? "0.0.0",
             author: value("author") ?? "Unknown", summary: value("description") ?? "",
-            appVersion: value("app_version"), sdkVersion: value("sdk_version")
+            appVersion: value("app_version"), sdkVersion: value("sdk_version"),
+            requestedCapabilities: requestedCapabilities
         )
     }
 }
