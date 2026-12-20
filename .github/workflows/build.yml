@@ -6,8 +6,13 @@ concurrency:
   cancel-in-progress: false
 
 on:
-  # Build only when explicitly requested; ordinary source commits must not start CI.
+  # Manual runs remain available; changing this workflow on the project branch starts a build.
   workflow_dispatch:
+  push:
+    branches:
+      - s1lentgram/plugin-foundation
+    paths:
+      - .github/workflows/build.yml
 
 jobs:
   build:
