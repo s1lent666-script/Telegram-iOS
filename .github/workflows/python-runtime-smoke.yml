@@ -359,6 +359,13 @@ jobs:
               except ValueError:
                   pass
 
+              native_update = __import__("s1lentgram_runtime").make_native_update(
+                  "updateNewMessage",
+                  '{"message":{"id":42,"text":"hello"}}'
+              )
+              if native_update.name != "updateNewMessage" or native_update.message.id != 42 or native_update.message.text != "hello":
+                  raise SystemExit("Structured native Telegram update snapshot conversion failed")
+
               unload_failure_source = """
           from base_plugin import BasePlugin
           class UnloadFailure(BasePlugin):
