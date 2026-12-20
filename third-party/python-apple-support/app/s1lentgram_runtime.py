@@ -325,3 +325,37 @@ def update_plugin_setting(plugin_id, key, value):
     if callable(callback):
         callback(value)
     return value
+
+
+def describe_plugin_menu_items(plugin_id):
+    """Export a plugin's menu items as safe display metadata for the native host."""
+    loaded = _loaded.get(plugin_id)
+    if loaded is None or loaded[1] is None:
+        return []
+    result = []
+    for item_id, item in loaded[1]._menu_items.items():
+        menu_type = getattr(item.menu_type, "value", str(item.menu_type))
+        result.append({
+            "item_id": str(item_id),
+            "menu_type": str(menu_type),
+            "text": str(item.text),
+            "subtext": str(item.subtext or ""),
+            "icon": str(item.icon or ""),
+            "priority": int(item.priority),
+        })
+    result.sort(key=lambda item: (-item["priority"], item["item_id"]))
+    return result
+
+
+def dispatch_menu_item(plugin_id, item_id, long_click=False):
+    """Invoke one registered menu callback and return its optional display result."""
+    loaded = _loaded.get(plugin_id)
+    if loaded is None or loaded[1] is None:
+        raise KeyError("Plugin is not loaded")
+    item = loaded[1]._menu_items.get(item_id)
+    if item is None:
+        raise KeyError("Plugin menu item was not found")
+    callback = item.on_long_click if long_click and callable(item.on_long_click) else item.on_click
+    if not callable(callback):
+        raise TypeError("Plugin menu item has no callable action")
+    return callback()
