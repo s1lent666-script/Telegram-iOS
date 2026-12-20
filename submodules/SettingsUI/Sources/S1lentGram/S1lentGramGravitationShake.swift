@@ -5,17 +5,20 @@ import UIKit
 /// User-configurable settings for the device-shake interface effect.
 public struct S1lentGramGravitationShakeSettings: Equatable, Sendable {
     public var enabled: Bool
+    public var gravityEnabled: Bool
     public var intensity: Double
     public var sensitivity: Double
     public var hapticsEnabled: Bool
 
     public init(
         enabled: Bool = false,
+        gravityEnabled: Bool = true,
         intensity: Double = 0.65,
         sensitivity: Double = 0.8,
         hapticsEnabled: Bool = true
     ) {
         self.enabled = enabled
+        self.gravityEnabled = gravityEnabled
         self.intensity = min(max(intensity, 0.2), 1.0)
         self.sensitivity = min(max(sensitivity, 0.45), 1.8)
         self.hapticsEnabled = hapticsEnabled
@@ -39,6 +42,7 @@ public final class S1lentGramGravitationShakeController {
     private var lastShakeTime: CFTimeInterval = 0
 
     private let enabledKey = "S1lentGram.GravitationShake.Enabled.v1"
+    private let gravityEnabledKey = "S1lentGram.GravitationShake.GravityEnabled.v1"
     private let intensityKey = "S1lentGram.GravitationShake.Intensity.v1"
     private let sensitivityKey = "S1lentGram.GravitationShake.Sensitivity.v1"
     private let hapticsKey = "S1lentGram.GravitationShake.Haptics.v1"
@@ -55,12 +59,14 @@ public final class S1lentGramGravitationShakeController {
     public func updateSettings(_ settings: S1lentGramGravitationShakeSettings) {
         let normalized = S1lentGramGravitationShakeSettings(
             enabled: settings.enabled,
+            gravityEnabled: settings.gravityEnabled,
             intensity: settings.intensity,
             sensitivity: settings.sensitivity,
             hapticsEnabled: settings.hapticsEnabled
         )
         self.settings = normalized
         self.defaults.set(normalized.enabled, forKey: self.enabledKey)
+        self.defaults.set(normalized.gravityEnabled, forKey: self.gravityEnabledKey)
         self.defaults.set(normalized.intensity, forKey: self.intensityKey)
         self.defaults.set(normalized.sensitivity, forKey: self.sensitivityKey)
         self.defaults.set(normalized.hapticsEnabled, forKey: self.hapticsKey)
@@ -84,10 +90,14 @@ public final class S1lentGramGravitationShakeController {
     }
 
     public func preview() {
+        guard self.settings.enabled, self.settings.gravityEnabled else { return }
         self.performEffect(x: 0.8, y: -0.45)
     }
 
     private func loadSettings() -> S1lentGramGravitationShakeSettings {
+        let gravityEnabled = self.defaults.object(forKey: self.gravityEnabledKey) == nil
+            ? true
+            : self.defaults.bool(forKey: self.gravityEnabledKey)
         let intensity = self.defaults.object(forKey: self.intensityKey) == nil
             ? S1lentGramGravitationShakeSettings.defaultValue.intensity
             : self.defaults.double(forKey: self.intensityKey)
@@ -103,6 +113,7 @@ public final class S1lentGramGravitationShakeController {
 
         return S1lentGramGravitationShakeSettings(
             enabled: enabled,
+            gravityEnabled: gravityEnabled,
             intensity: intensity,
             sensitivity: sensitivity,
             hapticsEnabled: hapticsEnabled
@@ -141,7 +152,7 @@ public final class S1lentGramGravitationShakeController {
     }
 
     private func handleAcceleration(x: Double, y: Double, z: Double) {
-        guard self.settings.enabled else {
+        guard self.settings.enabled, self.settings.gravityEnabled else {
             return
         }
 

@@ -35,6 +35,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private let statusLabel = UILabel()
     private var gravitationSettings = S1lentGramGravitationShakeSettings.defaultValue
     private let gravitationEnabledSwitch = UISwitch()
+    private let gravitationGravitySwitch = UISwitch()
     private let gravitationHapticsSwitch = UISwitch()
     private let gravitationIntensitySlider = UISlider()
     private let gravitationSensitivitySlider = UISlider()
@@ -114,7 +115,8 @@ public final class S1lentGramAppearanceViewController: ViewController {
         gravitationDescription.numberOfLines = 0
         content.addArrangedSubview(gravitationDescription)
 
-        content.addArrangedSubview(self.gravitationToggleRow(title: "Включить эффект", toggle: self.gravitationEnabledSwitch))
+        content.addArrangedSubview(self.gravitationToggleRow(title: "Включить модуль", toggle: self.gravitationEnabledSwitch))
+        content.addArrangedSubview(self.gravitationToggleRow(title: "Гравитация при встряхивании", toggle: self.gravitationGravitySwitch))
         content.addArrangedSubview(self.gravitationToggleRow(title: "Тактильный отклик", toggle: self.gravitationHapticsSwitch))
 
         self.gravitationIntensityLabel.textColor = UIColor(white: 0.8, alpha: 1)
@@ -149,6 +151,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         content.addArrangedSubview(self.gravitationStatusLabel)
 
         self.gravitationEnabledSwitch.addTarget(self, action: #selector(self.gravitationSettingsChanged), for: .valueChanged)
+        self.gravitationGravitySwitch.addTarget(self, action: #selector(self.gravitationSettingsChanged), for: .valueChanged)
         self.gravitationHapticsSwitch.addTarget(self, action: #selector(self.gravitationSettingsChanged), for: .valueChanged)
         self.syncGravitationControls()
 
@@ -410,18 +413,23 @@ public final class S1lentGramAppearanceViewController: ViewController {
 
     private func syncGravitationControls() {
         self.gravitationEnabledSwitch.isOn = self.gravitationSettings.enabled
+        self.gravitationGravitySwitch.isOn = self.gravitationSettings.gravityEnabled
+        self.gravitationGravitySwitch.isEnabled = self.gravitationSettings.enabled
         self.gravitationHapticsSwitch.isOn = self.gravitationSettings.hapticsEnabled
         self.gravitationIntensitySlider.value = Float(self.gravitationSettings.intensity)
         self.gravitationSensitivitySlider.value = Float(self.gravitationSettings.sensitivity)
         self.gravitationIntensityLabel.text = String(format: "Сила эффекта: %d%%", Int((self.gravitationSettings.intensity * 100.0).rounded()))
         self.gravitationSensitivityLabel.text = String(format: "Чувствительность: %.2f g", self.gravitationSettings.sensitivity)
-        self.gravitationStatusLabel.text = self.gravitationSettings.enabled
-            ? "Готово — встряхни iPhone, чтобы запустить анимацию."
-            : "Эффект отключён. Предпросмотр доступен в любое время."
+        self.gravitationStatusLabel.text = !self.gravitationSettings.enabled
+            ? "Модуль отключён."
+            : (self.gravitationSettings.gravityEnabled
+                ? "Гравитация включена — встряхни iPhone, чтобы запустить анимацию."
+                : "Гравитация отключена — встряхивание не будет двигать интерфейс.")
     }
 
     @objc private func gravitationSettingsChanged() {
         self.gravitationSettings.enabled = self.gravitationEnabledSwitch.isOn
+        self.gravitationSettings.gravityEnabled = self.gravitationGravitySwitch.isOn
         self.gravitationSettings.hapticsEnabled = self.gravitationHapticsSwitch.isOn
         self.gravitationSettings.intensity = Double(self.gravitationIntensitySlider.value)
         self.gravitationSettings.sensitivity = Double(self.gravitationSensitivitySlider.value)
@@ -430,6 +438,10 @@ public final class S1lentGramAppearanceViewController: ViewController {
     }
 
     @objc private func previewGravitationShake() {
+        guard self.gravitationSettings.enabled, self.gravitationSettings.gravityEnabled else {
+            self.gravitationStatusLabel.text = "Сначала включи модуль и гравитацию."
+            return
+        }
         S1lentGramGravitationShakeController.shared.preview()
         self.gravitationStatusLabel.text = "Предпросмотр Gravitation Shake запущен."
     }
