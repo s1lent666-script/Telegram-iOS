@@ -165,7 +165,21 @@ class BasePlugin:
     def add_on_send_message_hook(self, priority: int = 0):
         self._hooks.add(("send_message", None, False, int(priority)))
 
+    def add_on_update_hook(self, name: str, match_substring: bool = False, priority: int = 0):
+        """Register a Telegram update-constructor hook."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("Update hook names must be non-empty strings")
+        self._hooks.add(("update", name, bool(match_substring), int(priority)))
+
+    def add_on_updates_hook(self, name: str, match_substring: bool = False, priority: int = 0):
+        """Register a Telegram updates-container hook."""
+        if not isinstance(name, str) or not name:
+            raise ValueError("Updates hook names must be non-empty strings")
+        self._hooks.add(("updates", name, bool(match_substring), int(priority)))
+
     def remove_hook(self, name: str):
+        if not isinstance(name, str) or not name:
+            raise ValueError("Hook names must be non-empty strings")
         self._hooks = {hook for hook in self._hooks if hook[1] != name}
 
     def add_menu_item(self, item: MenuItemData):
