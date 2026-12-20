@@ -151,6 +151,10 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 message = "Идентификатор плагина повреждён или содержит недопустимые символы."
             case .applicationSupportUnavailable:
                 message = "iOS не предоставила доступ к локальному хранилищу приложения."
+            case .sourceUnavailable:
+                message = "Исходный файл плагина не найден или повреждён."
+            case .sourceTooLarge:
+                message = "Исходный файл плагина превышает допустимый размер."
             }
         } else if let managerError = error as? ManagerError {
             switch managerError {
