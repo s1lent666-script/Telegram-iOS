@@ -527,9 +527,23 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 pluginID: plugin.manifest.id,
                 itemID: itemID
             )
+            if let result, let data = result.data(using: .utf8),
+               let value = try? JSONSerialization.jsonObject(with: data),
+               let action = value as? [String: Any],
+               action["__s1lentgram_native_action__"] is String {
+                self.performNativePluginAction(action, plugin: plugin, fallbackTitle: title)
+                return
+            }
+            let displayResult: String
+            if let result, let data = result.data(using: .utf8),
+               let value = try? JSONSerialization.jsonObject(with: data) {
+                displayResult = (value as? String) ?? String(describing: value)
+            } else {
+                displayResult = result ?? "Команда выполнена. (\(menuType))"
+            }
             let alert = UIAlertController(
                 title: title,
-                message: result ?? "Команда выполнена. (\(menuType))",
+                message: displayResult,
                 preferredStyle: .alert
             )
             alert.addAction(UIAlertAction(title: "ОК", style: .default) { _ in
@@ -542,6 +556,87 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         } catch {
             self.showImportError(error)
         }
+    }
+
+    private func performNativePluginAction(
+        _ action: [String: Any],
+        plugin: S1lentGramPluginStore.InstalledPlugin,
+        fallbackTitle: String
+    ) {
+        guard let permissionStore = self.permissionStore,
+              let actionName = action["__s1lentgram_native_action__"] as? String else {
+            self.showImportError(ManagerError.permissionStoreUnavailable)
+            return
+        }
+        Task { @MainActor in
+            do {
+                if let required = action["required_permission"] as? String {
+                    let grants = try await permissionStore.grantedCapabilities(for: plugin.manifest.id)
+                    guard grants.contains(where: { $0.rawValue == required }) else {
+                        throw NSError(
+                            domain: "S1lentGramNativeAPI",
+                            code: 403,
+                            userInfo: [NSLocalizedDescriptionKey: "Плагину не выдано разрешение: \(required)"]
+                        )
+                    }
+                }
+                switch actionName {
+                case "copy_text":
+                    guard let text = action["text"] as? String else { throw NativeActionError.invalidPayload }
+                    UIPasteboard.general.string = text
+                    self.showNativeActionMessage("Текст скопирован.")
+                case "open_url":
+                    guard let rawURL = action["url"] as? String,
+                          let url = URL(string: rawURL),
+                          ["http", "https", "tg"].contains(url.scheme?.lowercased() ?? ""),
+                          url.host != nil else { throw NativeActionError.invalidPayload }
+                    UIApplication.shared.open(url, options: [:], completionHandler: nil)
+                case "haptic":
+                    let style = action["style"] as? String ?? "medium"
+                    switch style {
+                    case "success":
+                        UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    case "warning":
+                        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                    case "error":
+                        UINotificationFeedbackGenerator().notificationOccurred(.error)
+                    case "light":
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    case "heavy":
+                        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+                    case "soft":
+                        if #available(iOS 13.0, *) { UIImpactFeedbackGenerator(style: .soft).impactOccurred() }
+                    case "rigid":
+                        if #available(iOS 13.0, *) { UIImpactFeedbackGenerator(style: .rigid).impactOccurred() }
+                    default:
+                        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    }
+                case "show_alert":
+                    let alert = UIAlertController(
+                        title: (action["title"] as? String) ?? fallbackTitle,
+                        message: (action["message"] as? String) ?? "",
+                        preferredStyle: .alert
+                    )
+                    alert.addAction(UIAlertAction(title: "ОК", style: .default))
+                    self.present(alert, animated: true)
+                default:
+                    throw NativeActionError.unsupportedAction(actionName)
+                }
+            } catch {
+                self.showImportError(error)
+            }
+        }
+    }
+
+    private func showNativeActionMessage(_ message: String) {
+        let alert = UIAlertController(title: "S1lentGram", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "ОК", style: .default))
+        self.present(alert, animated: true)
+    }
+
+    private enum NativeActionError: Error {
+        case invalidPayload
+        case unsupportedAction(String)
     }
 
     private func revokePluginPermissions(_ plugin: S1lentGramPluginStore.InstalledPlugin) {
