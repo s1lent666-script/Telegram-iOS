@@ -20,6 +20,7 @@ on:
       - "submodules/TelegramCore/Sources/State/**"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
       - "submodules/TelegramUI/Sources/ChatController.swift"
+      - "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/**"
       - "third-party/python-apple-support/app/**"
       - "third-party/python-apple-support/Python.xcframework/**"
