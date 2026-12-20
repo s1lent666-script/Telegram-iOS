@@ -200,6 +200,14 @@ public final class S1lentGramAppearanceViewController: ViewController {
         save.addTarget(self, action: #selector(self.saveTapped), for: .touchUpInside)
         content.addArrangedSubview(save)
 
+        let nativeTheme = UIButton(type: .system)
+        nativeTheme.setTitle("Дополнительные настройки темы Telegram", for: .normal)
+        nativeTheme.setTitleColor(self.appearance.uiAccentColor, for: .normal)
+        nativeTheme.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        nativeTheme.titleLabel?.numberOfLines = 0
+        nativeTheme.addTarget(self, action: #selector(self.openNativeThemeSettings), for: .touchUpInside)
+        content.addArrangedSubview(nativeTheme)
+
         let reset = UIButton(type: .system)
         reset.setTitle("Сбросить к красной теме", for: .normal)
         reset.setTitleColor(UIColor(white: 0.8, alpha: 1), for: .normal)
@@ -354,6 +362,10 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.persistAndApply()
         self.statusLabel.text = "Акцент и цвет исходящих сообщений применены к теме Telegram."
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+
+    @objc private func openNativeThemeSettings() {
+        self.navigationController?.pushViewController(themeSettingsController(context: self.context), animated: true)
     }
 
     @objc private func resetTapped() {
