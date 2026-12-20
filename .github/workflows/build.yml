@@ -149,11 +149,11 @@ jobs:
                   modules = framework_path / "Modules"
                   modules.mkdir(exist_ok=True)
                   (modules / "module.modulemap").write_text(
-                      'framework module Python {\\n'
-                      '  umbrella header "Python.h"\\n'
-                      '  export *\\n'
-                      '  module * { export * }\\n'
-                      '}\\n',
+                      'framework module Python {\n'
+                      '  umbrella header "Python.h"\n'
+                      '  export *\n'
+                      '  module * { export * }\n'
+                      '}\n',
                       encoding="utf-8",
                   )
 
