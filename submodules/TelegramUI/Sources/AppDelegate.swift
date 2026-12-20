@@ -2740,7 +2740,53 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         guard self.openUrlInProgress != url else {
             return
         }
+        if url.pathExtension.lowercased() == "plugin" {
+            self.importS1lentGramPlugin(from: url)
+            return
+        }
         self.openUrl(url: url)
+    }
+
+    private func importS1lentGramPlugin(from url: URL) {
+        self.openUrlInProgress = url
+        let didStartAccessing = url.startAccessingSecurityScopedResource()
+        defer {
+            if didStartAccessing {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        do {
+            let fileSize = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard fileSize <= S1lentGramPluginImporter.maximumFileSize else {
+                throw S1lentGramPluginImporter.ImportError.fileTooLarge
+            }
+            let data = try Data(contentsOf: url)
+            _ = try S1lentGramPluginImporter.parse(data: data)
+            let store = try S1lentGramPluginStore()
+            Task { @MainActor in
+                do {
+                    let installed = try await store.install(
+                        data: data,
+                        originalFileName: url.lastPathComponent
+                    )
+                    let _ = (self.authorizedContext()
+                    |> take(1)
+                    |> deliverOnMainQueue).start(next: { context in
+                        let manager = S1lentGramPluginManagerViewController()
+                        context.rootController.pushViewController(manager)
+                        manager.showEnablePrompt(forPluginID: installed.manifest.id)
+                        self.openUrlInProgress = nil
+                    })
+                } catch {
+                    NSLog("S1lentGram: plugin import failed: %@", String(describing: error))
+                    self.openUrlInProgress = nil
+                }
+            }
+        } catch {
+            NSLog("S1lentGram: invalid plugin file: %@", String(describing: error))
+            self.openUrlInProgress = nil
+        }
     }
 
     private func presentWalletUnavailable(in context: AuthorizedApplicationContext) {
