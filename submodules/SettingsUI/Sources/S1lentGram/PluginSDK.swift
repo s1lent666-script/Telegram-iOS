@@ -337,6 +337,8 @@ public actor S1lentGramPythonRuntime {
         _request_result = _runtime.dispatch_pre_request(_request_name, \(account), _request)
         _request_value = _request_result.request if _request_result.request is not None else _request
         _request_payload = _request_value if isinstance(_request_value, bytes) else getattr(_request_value, 'payload', None)
+        if isinstance(_request_payload, bytes):
+            _request_payload = _b64.b64encode(_request_payload).decode('ascii')
         _request_output = _json.dumps({
             'payload': _request_payload if isinstance(_request_payload, str) else None,
             'cancelled': _request_result.strategy.value == 'cancel',
@@ -352,7 +354,7 @@ public actor S1lentGramPythonRuntime {
               let output = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             return (nil, false)
         }
-        let modified = (output["payload"] as? String).flatMap(Data.init(base64Encoded:))
+        let modified = (output["payload"] as? String).flatMap { Data(base64Encoded: $0) }
         return (modified, output["cancelled"] as? Bool ?? false)
         #else
         return (nil, false)
@@ -380,6 +382,8 @@ public actor S1lentGramPythonRuntime {
         _post_result = _runtime.dispatch_post_request(_post_name, \(account), _post_response, _post_error)
         _post_value = _post_result.response if _post_result.response is not None else _post_response
         _post_payload = _post_value if isinstance(_post_value, bytes) else getattr(_post_value, 'payload', None)
+        if isinstance(_post_payload, bytes):
+            _post_payload = _b64.b64encode(_post_payload).decode('ascii')
         _post_output = _json.dumps(_post_payload if isinstance(_post_payload, str) else None)
         """
         let status = script.withCString { PyRun_SimpleStringFlags($0, nil) }
