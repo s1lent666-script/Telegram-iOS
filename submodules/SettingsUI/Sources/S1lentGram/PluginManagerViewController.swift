@@ -424,7 +424,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             case "divider":
                 return title.isEmpty ? "────────" : "— \(title) —"
             case "text":
-                return [title, detail].filter { !$0.isEmpty }.joined(separator: "\\n")
+                return [title, detail].filter { !$0.isEmpty }.joined(separator: "\n")
             case "unsupported":
                 return "Недоступно: \(title)"
             default:
@@ -433,7 +433,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         }
         let alert = UIAlertController(
             title: "Настройки · \(plugin.manifest.name)",
-            message: staticText.isEmpty ? "У плагина нет дополнительных настроек." : staticText.joined(separator: "\\n"),
+            message: staticText.isEmpty ? "У плагина нет дополнительных настроек." : staticText.joined(separator: "\n"),
             preferredStyle: .actionSheet
         )
         for item in descriptors {
