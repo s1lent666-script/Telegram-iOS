@@ -9,10 +9,12 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
     private enum ManagerError: Error { case storeUnavailable }
     private let tableView = UITableView(frame: .zero, style: .insetGrouped)
     private let store: S1lentGramPluginStore?
+    private let permissionStore: S1lentGramPluginPermissionStore?
     private var plugins: [S1lentGramPluginStore.InstalledPlugin] = []
 
     public init() {
         self.store = try? S1lentGramPluginStore()
+        self.permissionStore = try? S1lentGramPluginPermissionStore()
         super.init(navigationBarPresentationData: nil)
         self.title = "Управление плагинами"
         self.tabBarItem = nil
@@ -194,6 +196,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                 Task {
                     do {
                         try await store.remove(id: plugin.manifest.id)
+                        try await self.permissionStore?.removeGrants(for: plugin.manifest.id)
                         self.reloadPlugins()
                         completion(true)
                     } catch {
