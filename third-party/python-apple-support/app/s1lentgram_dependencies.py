@@ -10,6 +10,7 @@ import ast
 import hashlib
 import json
 import os
+import platform
 import re
 import shutil
 import sys
@@ -75,8 +76,9 @@ def _satisfies(version: str, specifiers) -> bool:
 
 
 def parse_requirement(value: str):
-    if not isinstance(value, str) or ";" in value or " @ " in value or "[" in value or "]" in value:
-        raise DependencyError("Environment markers, extras and direct URLs are not supported yet: " + str(value))
+    if not isinstance(value, str) or " @ " in value or "[" in value or "]" in value:
+        raise DependencyError("Extras and direct URLs are not supported yet: " + str(value))
+    value = value.split(";", 1)[0].strip()
     match = _REQ_HEAD_RE.fullmatch(value)
     if not match:
         raise DependencyError("Unsupported PEP 508 requirement: " + str(value))
@@ -89,6 +91,33 @@ def parse_requirement(value: str):
                 raise DependencyError("Unsupported version constraint: " + str(value))
             specifiers.append((spec.group(1), spec.group(2)))
     return _canonical(name), tuple(specifiers)
+
+
+def _marker_applies(requirement: str) -> bool:
+    if ";" not in requirement:
+        return True
+    base, marker = requirement.split(";", 1)
+    marker = marker.strip()
+    match = re.fullmatch(
+        r"(python_version|sys_platform|platform_system)\\s*(==|!=|<=|>=|<|>)\\s*['\"]([^'\"]+)['\"]",
+        marker,
+    )
+    if not match:
+        raise DependencyError("Unsupported dependency environment marker: " + marker)
+    key, operator, expected = match.groups()
+    if key == "python_version":
+        actual = ".".join(sys.version.split()[0].split(".")[:2])
+    elif key == "sys_platform":
+        actual = sys.platform
+    else:
+        actual = platform.system()
+    if operator == "==": return actual == expected
+    if operator == "!=": return actual != expected
+    if operator == ">=": return actual >= expected
+    if operator == "<=": return actual <= expected
+    if operator == ">": return actual > expected
+    if operator == "<": return actual < expected
+    return False
 
 
 def _read_url(url: str, limit: int) -> bytes:
@@ -259,9 +288,8 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
         # Marked dependencies are not silently guessed; install only unconditional ones.
         unconditional = []
         for dependency in requires:
-            if ";" in dependency:
-                continue
-            unconditional.append(dependency)
+            if _marker_applies(dependency):
+                unconditional.append(dependency.split(";", 1)[0].strip())
 
         staging = root / (".staging-" + name)
         if staging.exists():
