@@ -147,6 +147,26 @@ private func sortedUpdates(_ updates: [Api.Update]) -> [Api.Update] {
 /// `channelPolls` (the core path's pushed commits): the channels a pushed batch would poll are handed to it instead,
 /// for the channel machine, and the batch polls none.
 func finalStateWithUpdates(accountPeerId: PeerId, postbox: Postbox, network: Network, state: AccountMutableState, updates: [Api.Update], shouldPoll: Bool, missingUpdates: Bool, shouldResetChannels: Bool, updatesDate: Int32?, asyncResetChannels: (([(peer: Peer, pts: Int32?)]) -> Void)?, channelPolls: ((Set<PeerId>) -> Void)? = nil, references: SyncReferencePolicy = .inline, raisesTooLongChannels: Bool = true) -> Signal<AccountFinalState, NoError> {
+    // This is the common typed-update interpreter for pushed updates and difference responses.
+    // Plugins are observers only; Telegram retains authority over update ordering and sequence state.
+    let pluginAccountId = accountPeerId.id._internalGetInt64Value()
+    S1lentGramCorePluginHooks.receivedUpdates(
+        account: pluginAccountId,
+        name: "Updates",
+        payload: "count=\(updates.count)"
+    )
+    for update in updates {
+        let mirror = Mirror(reflecting: update)
+        let updateName = mirror.children.first?.label
+            ?? String(describing: update).split(separator: "(", maxSplits: 1).first.map(String.init)
+            ?? "unknown"
+        S1lentGramCorePluginHooks.receivedUpdate(
+            account: pluginAccountId,
+            name: updateName,
+            payload: String(String(describing: update).prefix(8192))
+        )
+    }
+
     return network.currentGlobalTime
     |> take(1)
     |> mapToSignal { serverTime -> Signal<AccountFinalState, NoError> in
