@@ -604,7 +604,7 @@ public actor S1lentGramPythonRuntime {
               let data = String(cString: outputPointer).data(using: .utf8) else {
             throw RuntimeError.executionFailed(status)
         }
-        return (try? JSONSerialization.jsonObject(with: data)) as? String
+        return String(data: data, encoding: .utf8)
         #else
         throw RuntimeError.interpreterNotEmbedded
         #endif
