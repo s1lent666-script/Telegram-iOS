@@ -727,6 +727,72 @@ jobs:
               )
               subprocess.run([str(appearance_binary)], check=True)
 
+              # Exercise real .plugin parsing and the persistent install/enable/disable/remove lifecycle.
+              plugin_store_smoke = root / "S1lentGramPluginStoreSmoke.swift"
+              plugin_store_smoke.write_text(
+                  r'''import Foundation
+          enum S1lentGramPluginCapability: String, Codable, Hashable {
+              case executePython = "python.execute"
+              case clipboardWrite = "clipboard.write"
+          }
+          @main
+          struct S1lentGramPluginStoreSmoke {
+              static func main() async throws {
+                  let sampleURL = URL(fileURLWithPath: "examples/plugins/hello_world.plugin")
+                  let data = try Data(contentsOf: sampleURL)
+                  let manifest = try S1lentGramPluginImporter.parse(data: data)
+                  guard manifest.id == "hello_world" && manifest.name == "Hello World"
+                      && manifest.requestedCapabilities.contains(.executePython) else {
+                      throw NSError(domain: "S1lentGramPluginStoreSmoke", code: 1)
+                  }
+                  let directory = FileManager.default.temporaryDirectory
+                      .appendingPathComponent("S1lentGramPluginStoreSmoke-" + UUID().uuidString, isDirectory: true)
+                  defer { try? FileManager.default.removeItem(at: directory) }
+                  let store = try S1lentGramPluginStore(directory: directory)
+                  let installed = try await store.install(data: data, originalFileName: "hello_world.plugin")
+                  guard !installed.isEnabled else {
+                      throw NSError(domain: "S1lentGramPluginStoreSmoke", code: 2)
+                  }
+                  guard try await store.source(for: manifest.id) == String(decoding: data, as: UTF8.self) else {
+                      throw NSError(domain: "S1lentGramPluginStoreSmoke", code: 3)
+                  }
+                  do {
+                      _ = try await store.install(data: data, originalFileName: "duplicate.plugin")
+                      throw NSError(domain: "S1lentGramPluginStoreSmoke", code: 4)
+                  } catch is S1lentGramPluginStore.StoreError {
+                      // Duplicate IDs are rejected without replacing the installed source.
+                  }
+                  try await store.setEnabled(true, id: manifest.id)
+                  guard try await store.installedPlugins().first?.isEnabled == true else {
+                      throw NSError(domain: "S1lentGramPluginStoreSmoke", code: 5)
+                  }
+                  try await store.setEnabled(false, id: manifest.id)
+                  guard try await store.installedPlugins().first?.isEnabled == false else {
+                      throw NSError(domain: "S1lentGramPluginStoreSmoke", code: 6)
+                  }
+                  try await store.remove(id: manifest.id)
+                  guard try await store.installedPlugins().isEmpty else {
+                      throw NSError(domain: "S1lentGramPluginStoreSmoke", code: 7)
+                  }
+                  print("S1lentGram .plugin import/store lifecycle smoke tests passed.")
+              }
+          }
+          ''',
+                  encoding="utf-8",
+              )
+              plugin_store_binary = root / "S1lentGramPluginStoreSmoke"
+              subprocess.run(
+                  [
+                      "xcrun", "swiftc",
+                      "submodules/SettingsUI/Sources/S1lentGram/PluginImporter.swift",
+                      "submodules/SettingsUI/Sources/S1lentGram/PluginStore.swift",
+                      str(plugin_store_smoke),
+                      "-o", str(plugin_store_binary),
+                  ],
+                  check=True,
+              )
+              subprocess.run([str(plugin_store_binary)], check=True)
+
               # Parse edited app integration points without building the app or IPA.
               subprocess.run(
                   [
