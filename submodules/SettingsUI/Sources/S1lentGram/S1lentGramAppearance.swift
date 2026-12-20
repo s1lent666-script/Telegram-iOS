@@ -36,15 +36,18 @@ public struct S1lentGramAppearance: Codable, Equatable, Sendable {
     public var preset: S1lentGramColorPreset
     public var accent: S1lentGramRGBColor
     public var outgoingBubble: S1lentGramRGBColor?
+    public var chatBackground: S1lentGramRGBColor?
 
     public init(
         preset: S1lentGramColorPreset = .red,
         accent: S1lentGramRGBColor = S1lentGramRGBColor(red: 0.92, green: 0.16, blue: 0.22),
-        outgoingBubble: S1lentGramRGBColor? = nil
+        outgoingBubble: S1lentGramRGBColor? = nil,
+        chatBackground: S1lentGramRGBColor? = nil
     ) {
         self.preset = preset
         self.accent = accent
         self.outgoingBubble = outgoingBubble
+        self.chatBackground = chatBackground
     }
 
     public static let defaultValue = S1lentGramAppearance()
