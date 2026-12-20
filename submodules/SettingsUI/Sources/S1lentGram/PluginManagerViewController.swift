@@ -65,6 +65,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         emptyLabel.numberOfLines = 0
         emptyLabel.font = .preferredFont(forTextStyle: .body)
         self.tableView.backgroundView = emptyLabel
+        self.tableView.tableHeaderView = S1lentGramLogoHeaderView()
         self.view.addSubview(self.tableView)
 
         NSLayoutConstraint.activate([
@@ -365,5 +366,88 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         cell.contentConfiguration = content
         cell.accessoryType = plugin.isEnabled ? .checkmark : .none
         return cell
+    }
+}
+
+
+@MainActor
+private final class S1lentGramLogoHeaderView: UIView {
+    private let logoButton = UIButton(type: .custom)
+    private let titleLabel = UILabel()
+    private let emitter = CAEmitterLayer()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        logoButton.translatesAutoresizingMaskIntoConstraints = false
+        logoButton.setImage(UIImage(named: "S1lentGramLogo"), for: .normal)
+        logoButton.imageView?.contentMode = .scaleAspectFit
+        logoButton.accessibilityLabel = "S1lentGram"
+        logoButton.addTarget(self, action: #selector(logoPressed), for: .touchUpInside)
+        addSubview(logoButton)
+
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        titleLabel.text = "S1lentGram"
+        titleLabel.font = .systemFont(ofSize: 20, weight: .semibold)
+        titleLabel.textColor = .label
+        titleLabel.textAlignment = .center
+        addSubview(titleLabel)
+
+        NSLayoutConstraint.activate([
+            logoButton.centerXAnchor.constraint(equalTo: centerXAnchor),
+            logoButton.topAnchor.constraint(equalTo: topAnchor, constant: 18),
+            logoButton.widthAnchor.constraint(equalToConstant: 92),
+            logoButton.heightAnchor.constraint(equalToConstant: 92),
+            titleLabel.topAnchor.constraint(equalTo: logoButton.bottomAnchor, constant: 8),
+            titleLabel.centerXAnchor.constraint(equalTo: centerXAnchor),
+            titleLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -18)
+        ])
+
+        emitter.emitterShape = .circle
+        emitter.emitterMode = .outline
+        emitter.emitterPosition = CGPoint(x: bounds.midX, y: 64)
+        emitter.emitterSize = CGSize(width: 72, height: 72)
+        emitter.renderMode = .additive
+        emitter.birthRate = 0
+        let cell = CAEmitterCell()
+        cell.contents = Self.particleImage().cgImage
+        cell.birthRate = 28
+        cell.lifetime = 0.75
+        cell.velocity = 75
+        cell.velocityRange = 35
+        cell.scale = 0.045
+        cell.scaleRange = 0.025
+        cell.alphaSpeed = -1.2
+        cell.emissionRange = .pi * 2
+        emitter.emitterCells = [cell]
+        layer.addSublayer(emitter)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        emitter.frame = bounds
+        emitter.emitterPosition = CGPoint(x: bounds.midX, y: 64)
+    }
+
+    @objc private func logoPressed() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        let animation = CAKeyframeAnimation(keyPath: "transform.scale")
+        animation.values = [1.0, 0.9, 1.08, 1.0]
+        animation.duration = 0.38
+        logoButton.layer.add(animation, forKey: "s1lentgram.logo.tap")
+        emitter.birthRate = 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
+            self?.emitter.birthRate = 0
+        }
+    }
+
+    private static func particleImage() -> UIImage {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+        return renderer.image { context in
+            UIColor.white.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 1, y: 1, width: 6, height: 6))
+        }
     }
 }
