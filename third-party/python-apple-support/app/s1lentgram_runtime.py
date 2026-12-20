@@ -1,13 +1,18 @@
-"""Lifecycle loader for Exteragram-style Python plugin files on iOS."""
-import importlib.util
+"""Lifecycle loader and hook dispatcher for Exteragram-style Python plugins on iOS."""
+import re
 import sys
 import types
-from base_plugin import BasePlugin
+from base_plugin import BasePlugin, HookResult, HookStrategy
 
 _loaded = {}
+_PLUGIN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 
 
 def load_plugin(plugin_id, source, permissions=()):
+    if not isinstance(plugin_id, str) or not _PLUGIN_ID.fullmatch(plugin_id):
+        raise ValueError("Invalid plugin identifier")
+    if not isinstance(source, str):
+        raise TypeError("Plugin source must be text")
     if plugin_id in _loaded:
         unload_plugin(plugin_id)
     module_name = "s1lentgram_plugin_" + plugin_id
@@ -25,12 +30,10 @@ def load_plugin(plugin_id, source, permissions=()):
         ]
         if len(candidates) > 1:
             raise RuntimeError("A plugin file must define at most one BasePlugin subclass")
+        instance = None
         if candidates:
-            # BasePlugin needs the stable ID before __init__ so settings load
-            # from the correct per-plugin storage directory on first launch.
             setattr(candidates[0], "__plugin_id__", plugin_id)
-        instance = candidates[0]() if candidates else None
-        if instance is not None:
+            instance = candidates[0]()
             instance._plugin_id = plugin_id
             instance._plugin_name = str(module.__dict__.get("__name__", plugin_id))
             instance.logger = __import__("base_plugin")._PluginLogger(plugin_id)
@@ -62,3 +65,101 @@ def unload_plugin(plugin_id):
 
 def loaded_plugin_ids():
     return tuple(sorted(_loaded))
+
+
+def _instances_for_hook(hook_kind, hook_name=None):
+    """Return loaded plugin instances in descending registered priority."""
+    entries = []
+    for plugin_id, (_, instance) in tuple(_loaded.items()):
+        if instance is None:
+            continue
+        for kind, name, match_substring, priority in instance._s1lentgram_registered_hooks():
+            if kind != hook_kind:
+                continue
+            if hook_name is not None and name is not None:
+                matches = hook_name in name if match_substring else hook_name == name
+                if not matches:
+                    continue
+            entries.append((-priority, plugin_id, instance))
+    entries.sort(key=lambda item: (item[0], item[1]))
+    return [(plugin_id, instance) for _, plugin_id, instance in entries]
+
+
+def dispatch_send_message(account, params):
+    """Run registered outgoing-message hooks in priority order."""
+    modified = False
+    for _, instance in _instances_for_hook("send_message"):
+        result = instance.on_send_message_hook(account, params)
+        if not isinstance(result, HookResult):
+            continue
+        if result.params is not None:
+            params = result.params
+        if result.strategy is HookStrategy.CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL, params=params)
+        if result.strategy is HookStrategy.MODIFY:
+            modified = True
+    return HookResult(
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.CONTINUE,
+        params=params if modified else None,
+    )
+
+
+def dispatch_pre_request(request_name, account, request):
+    """Run matching registered request hooks before a network request."""
+    modified = False
+    for _, instance in _instances_for_hook("request", request_name):
+        result = instance.pre_request_hook(request_name, account, request)
+        if not isinstance(result, HookResult):
+            continue
+        if result.params is not None:
+            request = result.params
+        if result.strategy is HookStrategy.CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL, params=request)
+        if result.strategy is HookStrategy.MODIFY:
+            modified = True
+    return HookResult(
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.CONTINUE,
+        params=request if modified else None,
+    )
+
+
+def dispatch_post_request(request_name, account, request, response):
+    """Run matching registered request hooks after a network response."""
+    modified = False
+    for _, instance in _instances_for_hook("request", request_name):
+        result = instance.post_request_hook(request_name, account, request, response)
+        if not isinstance(result, HookResult):
+            continue
+        if result.params is not None:
+            response = result.params
+        if result.strategy is HookStrategy.CANCEL:
+            return HookResult(strategy=HookStrategy.CANCEL, params=response)
+        if result.strategy is HookStrategy.MODIFY:
+            modified = True
+    return HookResult(
+        strategy=HookStrategy.MODIFY if modified else HookStrategy.CONTINUE,
+        params=response if modified else None,
+    )
+
+
+def dispatch_app_event(event_type):
+    """Notify every loaded plugin about an application lifecycle event."""
+    for plugin_id in loaded_plugin_ids():
+        loaded = _loaded.get(plugin_id)
+        if loaded is None:
+            continue
+        instance = loaded[1]
+        if instance is not None:
+            instance.on_app_event(event_type)
+
+
+def registered_menu_items(menu_type=None):
+    """Return registered menu descriptors, optionally filtered by menu type."""
+    items = []
+    for plugin_id, (_, instance) in tuple(_loaded.items()):
+        if instance is None:
+            continue
+        for item_id, item in instance._menu_items.items():
+            if menu_type is None or item.menu_type == menu_type:
+                items.append((plugin_id, item_id, item))
+    return tuple(items)
