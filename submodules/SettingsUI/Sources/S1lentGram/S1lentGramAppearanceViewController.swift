@@ -1,0 +1,269 @@
+import UIKit
+import Display
+
+/// S1lentGram color editor. The selected accent is persisted locally and
+/// applied to UIKit window tinting; Telegram-owned PresentationTheme colors
+/// remain controlled by Telegram's theme engine.
+@MainActor
+public final class S1lentGramAppearanceViewController: ViewController {
+    private let store = S1lentGramAppearanceStore()
+    private var appearance = S1lentGramAppearance.defaultValue
+    private let previewCard = UIView()
+    private let previewTitle = UILabel()
+    private let previewButton = UIButton(type: .system)
+    private let redSlider = UISlider()
+    private let greenSlider = UISlider()
+    private let blueSlider = UISlider()
+    private let colorValueLabel = UILabel()
+    private let statusLabel = UILabel()
+
+    public init() {
+        super.init(navigationBarPresentationData: nil)
+        self.title = "Оформление S1lentGram"
+    }
+
+    required public init(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    public override func viewDidLoad() {
+        super.viewDidLoad()
+        self.appearance = self.store.load()
+        self.view.backgroundColor = UIColor(red: 0.045, green: 0.05, blue: 0.07, alpha: 1.0)
+
+        let scroll = UIScrollView()
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        self.view.addSubview(scroll)
+        let content = UIStackView()
+        content.axis = .vertical
+        content.spacing = 18
+        content.translatesAutoresizingMaskIntoConstraints = false
+        scroll.addSubview(content)
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
+            content.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor, constant: 18),
+            content.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor, constant: -18),
+            content.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 20),
+            content.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -28),
+            content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -36)
+        ])
+
+        let heading = UILabel()
+        heading.text = "Цвет интерфейса"
+        heading.textColor = .white
+        heading.font = .systemFont(ofSize: 24, weight: .bold)
+        content.addArrangedSubview(heading)
+
+        let description = UILabel()
+        description.text = "Выбери акцентный цвет или настрой его вручную. Предпросмотр обновляется сразу."
+        description.textColor = UIColor(white: 0.68, alpha: 1)
+        description.font = .systemFont(ofSize: 14)
+        description.numberOfLines = 0
+        content.addArrangedSubview(description)
+
+        self.previewCard.backgroundColor = UIColor(red: 0.09, green: 0.10, blue: 0.14, alpha: 1)
+        self.previewCard.layer.cornerRadius = 18
+        self.previewCard.layer.borderWidth = 1
+        self.previewCard.layer.borderColor = UIColor(white: 1, alpha: 0.08).cgColor
+        self.previewCard.translatesAutoresizingMaskIntoConstraints = false
+        self.previewCard.heightAnchor.constraint(equalToConstant: 112).isActive = true
+        content.addArrangedSubview(self.previewCard)
+
+        self.previewTitle.text = "S1lentGram"
+        self.previewTitle.textColor = .white
+        self.previewTitle.font = .systemFont(ofSize: 18, weight: .semibold)
+        self.previewTitle.translatesAutoresizingMaskIntoConstraints = false
+        self.previewCard.addSubview(self.previewTitle)
+
+        self.previewButton.setTitle("Пример кнопки", for: .normal)
+        self.previewButton.setTitleColor(.white, for: .normal)
+        self.previewButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .semibold)
+        self.previewButton.layer.cornerRadius = 11
+        self.previewButton.isUserInteractionEnabled = false
+        self.previewButton.translatesAutoresizingMaskIntoConstraints = false
+        self.previewCard.addSubview(self.previewButton)
+        NSLayoutConstraint.activate([
+            self.previewTitle.leadingAnchor.constraint(equalTo: self.previewCard.leadingAnchor, constant: 16),
+            self.previewTitle.topAnchor.constraint(equalTo: self.previewCard.topAnchor, constant: 16),
+            self.previewButton.leadingAnchor.constraint(equalTo: self.previewCard.leadingAnchor, constant: 16),
+            self.previewButton.bottomAnchor.constraint(equalTo: self.previewCard.bottomAnchor, constant: -14),
+            self.previewButton.heightAnchor.constraint(equalToConstant: 36),
+            self.previewButton.widthAnchor.constraint(equalToConstant: 142)
+        ])
+
+        let presetTitle = self.sectionTitle("Готовые цвета")
+        content.addArrangedSubview(presetTitle)
+        let presets: [(String, S1lentGramColorPreset)] = [
+            ("Красный", .red), ("Синий", .blue), ("Фиолетовый", .purple),
+            ("Зелёный", .green), ("Оранжевый", .orange)
+        ]
+        let presetGrid = UIStackView()
+        presetGrid.axis = .vertical
+        presetGrid.spacing = 9
+        for start in stride(from: 0, to: presets.count, by: 3) {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 9
+            for item in presets[start..<min(start + 3, presets.count)] {
+                let button = UIButton(type: .system)
+                button.setTitle(item.0, for: .normal)
+                button.setTitleColor(.white, for: .normal)
+                button.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+                button.backgroundColor = S1lentGramAppearance.color(for: item.1).uiColor
+                button.layer.cornerRadius = 10
+                button.heightAnchor.constraint(equalToConstant: 42).isActive = true
+                button.addAction(UIAction { [weak self] _ in
+                    self?.selectPreset(item.1)
+                }, for: .touchUpInside)
+                row.addArrangedSubview(button)
+                button.widthAnchor.constraint(equalTo: row.widthAnchor, multiplier: 1.0 / 3.0, constant: -6).isActive = true
+            }
+            presetGrid.addArrangedSubview(row)
+        }
+        content.addArrangedSubview(presetGrid)
+
+        content.addArrangedSubview(self.sectionTitle("Свой RGB-цвет"))
+        self.configureSlider(self.redSlider, title: "Красный", value: self.appearance.accent.red)
+        self.configureSlider(self.greenSlider, title: "Зелёный", value: self.appearance.accent.green)
+        self.configureSlider(self.blueSlider, title: "Синий", value: self.appearance.accent.blue)
+        for (name, slider) in [("R", self.redSlider), ("G", self.greenSlider), ("B", self.blueSlider)] {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 10
+            let label = UILabel()
+            label.text = name
+            label.textColor = UIColor(white: 0.8, alpha: 1)
+            label.widthAnchor.constraint(equalToConstant: 20).isActive = true
+            row.addArrangedSubview(label)
+            row.addArrangedSubview(slider)
+            content.addArrangedSubview(row)
+        }
+
+        self.colorValueLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+        self.colorValueLabel.textColor = UIColor(white: 0.75, alpha: 1)
+        content.addArrangedSubview(self.colorValueLabel)
+
+        let save = UIButton(type: .system)
+        save.setTitle("Сохранить оформление", for: .normal)
+        save.setTitleColor(.white, for: .normal)
+        save.titleLabel?.font = .systemFont(ofSize: 16, weight: .bold)
+        save.backgroundColor = self.appearance.uiAccentColor
+        save.layer.cornerRadius = 13
+        save.heightAnchor.constraint(equalToConstant: 50).isActive = true
+        save.addTarget(self, action: #selector(self.saveTapped), for: .touchUpInside)
+        content.addArrangedSubview(save)
+
+        let reset = UIButton(type: .system)
+        reset.setTitle("Сбросить к красной теме", for: .normal)
+        reset.setTitleColor(UIColor(white: 0.8, alpha: 1), for: .normal)
+        reset.addTarget(self, action: #selector(self.resetTapped), for: .touchUpInside)
+        content.addArrangedSubview(reset)
+
+        self.statusLabel.textColor = UIColor(white: 0.65, alpha: 1)
+        self.statusLabel.font = .systemFont(ofSize: 12)
+        self.statusLabel.textAlignment = .center
+        self.statusLabel.numberOfLines = 0
+        content.addArrangedSubview(self.statusLabel)
+
+        self.redSlider.addTarget(self, action: #selector(self.rgbChanged), for: .valueChanged)
+        self.greenSlider.addTarget(self, action: #selector(self.rgbChanged), for: .valueChanged)
+        self.blueSlider.addTarget(self, action: #selector(self.rgbChanged), for: .valueChanged)
+        self.updatePreview()
+    }
+
+    private func sectionTitle(_ text: String) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.textColor = .white
+        label.font = .systemFont(ofSize: 17, weight: .semibold)
+        return label
+    }
+
+    private func configureSlider(_ slider: UISlider, title: String, value: Double) {
+        slider.minimumValue = 0
+        slider.maximumValue = 255
+        slider.value = Float(value * 255)
+        slider.accessibilityLabel = title
+        slider.minimumTrackTintColor = self.appearance.uiAccentColor
+    }
+
+    private func selectPreset(_ preset: S1lentGramColorPreset) {
+        self.appearance.preset = preset
+        self.appearance.accent = S1lentGramAppearance.color(for: preset)
+        self.syncSliders()
+        self.updatePreview()
+    }
+
+    private func syncSliders() {
+        self.redSlider.value = Float(self.appearance.accent.red * 255)
+        self.greenSlider.value = Float(self.appearance.accent.green * 255)
+        self.blueSlider.value = Float(self.appearance.accent.blue * 255)
+    }
+
+    @objc private func rgbChanged() {
+        self.appearance.preset = .custom
+        self.appearance.accent = S1lentGramRGBColor(
+            red: Double(self.redSlider.value / 255),
+            green: Double(self.greenSlider.value / 255),
+            blue: Double(self.blueSlider.value / 255)
+        )
+        self.updatePreview()
+    }
+
+    private func updatePreview() {
+        let color = self.appearance.uiAccentColor
+        self.previewButton.backgroundColor = color
+        self.redSlider.minimumTrackTintColor = color
+        self.greenSlider.minimumTrackTintColor = color
+        self.blueSlider.minimumTrackTintColor = color
+        self.colorValueLabel.text = String(
+            format: "RGB  %d, %d, %d   ·   #%02X%02X%02X",
+            Int((self.appearance.accent.red * 255).rounded()),
+            Int((self.appearance.accent.green * 255).rounded()),
+            Int((self.appearance.accent.blue * 255).rounded()),
+            Int((self.appearance.accent.red * 255).rounded()),
+            Int((self.appearance.accent.green * 255).rounded()),
+            Int((self.appearance.accent.blue * 255).rounded())
+        )
+    }
+
+    @objc private func saveTapped() {
+        do {
+            try self.store.save(self.appearance)
+            S1lentGramAppearanceApplier.apply(self.appearance)
+            self.statusLabel.text = "Цвет сохранён и применён к системным элементам S1lentGram."
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        } catch {
+            self.statusLabel.text = "Не удалось сохранить цвет: \(error.localizedDescription)"
+        }
+    }
+
+    @objc private func resetTapped() {
+        self.store.reset()
+        self.appearance = .defaultValue
+        self.syncSliders()
+        self.updatePreview()
+        S1lentGramAppearanceApplier.apply(self.appearance)
+        self.statusLabel.text = "Возвращена стандартная красная тема."
+    }
+}
+
+/// Applies the accent to UIKit chrome. Telegram custom-drawn theme surfaces
+/// still need to be connected to PresentationTheme for complete recoloring.
+@MainActor
+public enum S1lentGramAppearanceApplier {
+    public static func apply(_ appearance: S1lentGramAppearance) {
+        let color = appearance.uiAccentColor
+        UINavigationBar.appearance().tintColor = color
+        UITabBar.appearance().tintColor = color
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.tintColor = color
+            }
+        }
+    }
+}
