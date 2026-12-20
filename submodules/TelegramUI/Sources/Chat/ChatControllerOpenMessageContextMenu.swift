@@ -22,9 +22,18 @@ import PresentationDataUtils
 import ChatPresentationInterfaceState
 
 extension ChatControllerImpl {
-    func performS1lentGramPluginMenuCommand(pluginID: String, itemID: String, title: String) {
+    func performS1lentGramPluginMenuCommand(
+        pluginID: String,
+        itemID: String,
+        title: String,
+        context: [String: Any] = [:]
+    ) {
         do {
-            let result = try S1lentGramPythonRuntime.invokePluginMenuItem(pluginID: pluginID, itemID: itemID)
+            let result = try S1lentGramPythonRuntime.invokePluginMenuItem(
+                pluginID: pluginID,
+                itemID: itemID,
+                context: context
+            )
             if let result, let data = result.data(using: .utf8),
                let value = try? JSONSerialization.jsonObject(with: data),
                let action = value as? [String: Any],
@@ -179,7 +188,12 @@ extension ChatControllerImpl {
                             self?.performS1lentGramPluginMenuCommand(
                                 pluginID: pluginID,
                                 itemID: itemID,
-                                title: title
+                                title: title,
+                                context: [
+                                    "message_id": message.id.id,
+                                    "peer_id": message.id.peerId.toInt64(),
+                                    "text": message.text
+                                ]
                             )
                         })))
                     }
