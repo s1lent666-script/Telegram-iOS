@@ -156,6 +156,31 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
             case .sourceTooLarge:
                 message = "Исходный файл плагина превышает допустимый размер."
             }
+        } else if let pythonError = error as? S1lentGramPythonRuntime.RuntimeError {
+            switch pythonError {
+            case .invalidPluginIdentifier:
+                message = "У плагина некорректный идентификатор."
+            case .sourceTooLarge:
+                message = "Python-код плагина превышает допустимый размер."
+            case .permissionDenied:
+                message = "Для запуска Python-кода не выданы все необходимые разрешения."
+            case .pluginNotEnabled:
+                message = "Сначала включи этот плагин."
+            case .interpreterNotEmbedded:
+                message = "В этой сборке ещё не встроен интерпретатор Python."
+            case .pythonResourcesBundleNotFound:
+                message = "В IPA не найден пакет ресурсов Python."
+            case .pythonHomeNotFound:
+                message = "Не найдены файлы стандартной библиотеки Python."
+            case .applicationPathNotFound:
+                message = "Не найдены файлы SDK Python для приложения."
+            case .incompatiblePythonVersion:
+                message = "Требуется встроенный Python 3.11."
+            case .initializationFailed:
+                message = "Не удалось запустить интерпретатор Python."
+            case .executionFailed:
+                message = "Во время выполнения Python-плагина произошла ошибка."
+            }
         } else if let managerError = error as? ManagerError {
             switch managerError {
             case .storeUnavailable:
@@ -220,6 +245,21 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
                         try await permissionStore.setGrantedCapabilities(requested, for: plugin.manifest.id)
                         try await store.setEnabled(true, id: plugin.manifest.id)
                         self.reloadPlugins()
+
+                        // The user's explicit approval is the only path that
+                        // starts imported Python code. The interpreter still
+                        // runs inside the app process, not in a sandbox.
+                        if requested.contains(.executePython) {
+                            do {
+                                try await S1lentGramPythonRuntime().executeInstalledPlugin(
+                                    pluginID: plugin.manifest.id,
+                                    from: store,
+                                    permissionStore: permissionStore
+                                )
+                            } catch {
+                                self.showImportError(error)
+                            }
+                        }
                     } catch {
                         self.showImportError(error)
                     }
