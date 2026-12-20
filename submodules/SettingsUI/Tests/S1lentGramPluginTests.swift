@@ -23,6 +23,40 @@ final class S1lentGramPluginTests: XCTestCase {
         XCTAssertEqual(manifest.sdkVersion, "1")
     }
 
+    func testImporterParsesDeclaredCapabilities() throws {
+        let source = self.validPlugin + "\n__permissions__ = \"python.execute, chat.events.observe\""
+        let manifest = try S1lentGramPluginImporter.parse(data: Data(source.utf8))
+        XCTAssertEqual(manifest.requestedCapabilities, [.executePython, .observeChatEvents])
+    }
+
+    func testImporterRejectsUnknownCapability() {
+        let source = self.validPlugin + "\n__permissions__ = \"python.execute, filesystem.root\""
+        XCTAssertThrowsError(try S1lentGramPluginImporter.parse(data: Data(source.utf8))) { error in
+            guard case S1lentGramPluginImporter.ImportError.unsupportedCapability = error else {
+                return XCTFail("Expected unsupported capability error")
+            }
+        }
+    }
+
+    func testManifestDecodesOlderRecordsWithoutCapabilityField() throws {
+        let legacy = """
+        {
+          "id": "sample.plugin",
+          "name": "Sample Plugin",
+          "version": "1.0.0",
+          "author": "S1lentGram",
+          "summary": "Legacy record",
+          "appVersion": null,
+          "sdkVersion": null
+        }
+        """
+        let manifest = try JSONDecoder().decode(
+            S1lentGramPluginImporter.Manifest.self,
+            from: Data(legacy.utf8)
+        )
+        XCTAssertTrue(manifest.requestedCapabilities.isEmpty)
+    }
+
     func testImporterRejectsMissingIdentifier() {
         let source = "__name__ = \"No identifier\""
         XCTAssertThrowsError(try S1lentGramPluginImporter.parse(data: Data(source.utf8)))
