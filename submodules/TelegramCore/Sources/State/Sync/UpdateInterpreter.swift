@@ -214,7 +214,7 @@ private func sortedUpdates(_ updates: [Api.Update]) -> [Api.Update] {
 func finalStateWithUpdates(accountPeerId: PeerId, postbox: Postbox, network: Network, state: AccountMutableState, updates: [Api.Update], shouldPoll: Bool, missingUpdates: Bool, shouldResetChannels: Bool, updatesDate: Int32?, asyncResetChannels: (([(peer: Peer, pts: Int32?)]) -> Void)?, channelPolls: ((Set<PeerId>) -> Void)? = nil, references: SyncReferencePolicy = .inline, raisesTooLongChannels: Bool = true) -> Signal<AccountFinalState, NoError> {
     // This is the common typed-update interpreter for pushed updates and difference responses.
     // Plugins are observers only; Telegram retains authority over update ordering and sequence state.
-    let pluginAccountId = accountPeerId.id._internalGetInt64Value()
+    let pluginAccountId = network.accountId
     S1lentGramCorePluginHooks.receivedUpdates(
         account: pluginAccountId,
         name: "Updates",
