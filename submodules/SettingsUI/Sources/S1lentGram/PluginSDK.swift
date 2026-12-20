@@ -38,7 +38,7 @@ public struct S1lentGramPluginContext: Sendable {
     }
 
     public func has(_ capability: S1lentGramPluginCapability) -> Bool {
-        self.grantedCapabilities.contains(capability)
+        return self.grantedCapabilities.contains(capability)
     }
 
     public func require(_ capability: S1lentGramPluginCapability) throws {
@@ -52,10 +52,143 @@ public struct S1lentGramPluginContext: Sendable {
     }
 }
 
-/// Native plugins are compiled into the signed iOS application.
-/// Imported Python/DEX .plugin files remain inert and cannot conform at runtime.
+/// Events exposed by the host. Payloads intentionally contain only the data
+/// required by the corresponding capability.
+public enum S1lentGramPluginEvent: Sendable, Equatable {
+    case applicationDidBecomeActive
+    case chatOpened(peerId: Int64)
+    case messageReceived(peerId: Int64, messageId: Int64)
+}
+
+/// Native plugin implementations are compiled into the signed application.
+/// The host never evaluates imported Python, Java, DEX, or arbitrary binaries.
 public protocol S1lentGramNativePlugin: Sendable {
     var descriptor: S1lentGramPluginDescriptor { get }
     func start(context: S1lentGramPluginContext) async throws
     func stop() async
+    func handle(event: S1lentGramPluginEvent, context: S1lentGramPluginContext) async
+}
+
+public extension S1lentGramNativePlugin {
+    func handle(event: S1lentGramPluginEvent, context: S1lentGramPluginContext) async {
+        // Event handling is opt-in for each native plugin.
+    }
+}
+
+/// Lifecycle and event router for native modules linked into S1lentGram.
+public actor S1lentGramPluginRuntime {
+    public struct ActivationReport: Equatable, Sendable {
+        public let started: [String]
+        public let missingImplementations: [String]
+        public let missingPermissions: [String]
+        public let failedToStart: [String]
+    }
+
+    public enum RuntimeError: Error, Equatable {
+        case duplicateImplementation(String)
+        case invalidImplementationIdentifier(String)
+    }
+
+    private var implementations: [String: any S1lentGramNativePlugin] = [:]
+    private var activePluginIDs: Set<String> = []
+
+    public init() {}
+
+    /// Register a reviewed native implementation that is compiled into the app.
+    public func register(_ plugin: any S1lentGramNativePlugin) throws {
+        let descriptor = plugin.descriptor
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-")
+        guard !descriptor.identifier.isEmpty,
+              descriptor.identifier.count <= 80,
+              descriptor.identifier.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+            throw RuntimeError.invalidImplementationIdentifier(descriptor.identifier)
+        }
+        guard self.implementations[descriptor.identifier] == nil else {
+            throw RuntimeError.duplicateImplementation(descriptor.identifier)
+        }
+        self.implementations[descriptor.identifier] = plugin
+    }
+
+    /// Starts enabled imported plugins only when a matching native module is
+    /// registered. Grants are supplied by the host's user-consent layer.
+    public func activateEnabledPlugins(
+        from store: S1lentGramPluginStore,
+        grantsByPluginID: [String: Set<S1lentGramPluginCapability>]
+    ) async throws -> ActivationReport {
+        let installed = try await store.installedPlugins()
+        var started: [String] = []
+        var missing: [String] = []
+        var denied: [String] = []
+        var failed: [String] = []
+
+        for record in installed where record.isEnabled {
+            let id = record.manifest.id
+            guard let implementation = self.implementations[id] else {
+                missing.append(id)
+                continue
+            }
+            if self.activePluginIDs.contains(id) {
+                continue
+            }
+
+            let descriptor = implementation.descriptor
+            let granted = grantsByPluginID[id] ?? []
+            let effectiveGrants = granted.intersection(descriptor.requestedCapabilities)
+            guard descriptor.requestedCapabilities.isSubset(of: effectiveGrants) else {
+                denied.append(id)
+                continue
+            }
+
+            do {
+                try await implementation.start(
+                    context: S1lentGramPluginContext(grantedCapabilities: effectiveGrants)
+                )
+                self.activePluginIDs.insert(id)
+                started.append(id)
+            } catch {
+                failed.append(id)
+            }
+        }
+
+        return ActivationReport(
+            started: started.sorted(),
+            missingImplementations: missing.sorted(),
+            missingPermissions: denied.sorted(),
+            failedToStart: failed.sorted()
+        )
+    }
+
+    public func stop(id: String) async {
+        guard self.activePluginIDs.remove(id) != nil,
+              let implementation = self.implementations[id] else {
+            return
+        }
+        await implementation.stop()
+    }
+
+    public func stopAll() async {
+        let ids = self.activePluginIDs.sorted()
+        for id in ids {
+            await self.stop(id: id)
+        }
+    }
+
+    /// Dispatches events only to active modules that explicitly requested
+    /// and received the chat-event capability.
+    public func dispatch(_ event: S1lentGramPluginEvent) async {
+        for id in self.activePluginIDs.sorted() {
+            guard let implementation = self.implementations[id],
+                  implementation.descriptor.requestedCapabilities.contains(.observeChatEvents) else {
+                continue
+            }
+            let context = S1lentGramPluginContext(
+                grantedCapabilities: implementation.descriptor.requestedCapabilities
+            )
+            await implementation.handle(event: event, context: context)
+        }
+    }
+
+    public func activeIdentifiers() -> [String] {
+        return self.activePluginIDs.sorted()
+    }
 }
