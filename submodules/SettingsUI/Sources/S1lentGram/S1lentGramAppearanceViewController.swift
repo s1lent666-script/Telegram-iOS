@@ -73,7 +73,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         content.addArrangedSubview(heading)
 
         let description = UILabel()
-        description.text = "Выбери акцентный цвет или настрой его вручную. Предпросмотр обновляется сразу."
+        description.text = "Настраивай акцент, исходящие сообщения и фон чатов отдельно. Цвета применяются сразу к теме Telegram."
         description.textColor = UIColor(white: 0.68, alpha: 1)
         description.font = .systemFont(ofSize: 14)
         description.numberOfLines = 0
@@ -304,7 +304,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
             green: Double(self.backgroundGreenSlider.value / 255),
             blue: Double(self.backgroundBlueSlider.value / 255)
         )
-        self.updateBackgroundValue()
+        self.updatePreview()
         self.persistAndApply()
     }
 
@@ -327,7 +327,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
             green: Double(self.bubbleGreenSlider.value / 255),
             blue: Double(self.bubbleBlueSlider.value / 255)
         )
-        self.updateBubbleValue()
+        self.updatePreview()
         self.persistAndApply()
     }
 
