@@ -268,6 +268,18 @@ jobs:
               if not unload_plugin("update_probe"):
                   raise SystemExit("Update-hook test plugin did not unload")
 
+              unload_failure_source = """
+          from base_plugin import BasePlugin
+          class UnloadFailure(BasePlugin):
+              def on_plugin_unload(self):
+                  raise RuntimeError("expected test failure")
+          """
+              load_plugin("unload_failure_probe", unload_failure_source, ("python.execute",))
+              if not unload_plugin("unload_failure_probe"):
+                  raise SystemExit("Unload callback failure prevented plugin removal")
+              if "s1lentgram_plugin_unload_failure_probe" in __import__("sys").modules:
+                  raise SystemExit("Failed plugin unload left its module registered")
+
               cancel_probe_source = """
           from base_plugin import BasePlugin, HookResult, HookStrategy
           class CancelProbe(BasePlugin):
