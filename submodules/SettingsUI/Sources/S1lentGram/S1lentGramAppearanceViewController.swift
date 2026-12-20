@@ -38,6 +38,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
     public override func viewDidLoad() {
         super.viewDidLoad()
         self.appearance = self.store.load()
+        self.applyTelegramTheme()
         S1lentGramAppearanceApplier.apply(self.appearance)
         self.view.backgroundColor = UIColor(red: 0.045, green: 0.05, blue: 0.07, alpha: 1.0)
 
