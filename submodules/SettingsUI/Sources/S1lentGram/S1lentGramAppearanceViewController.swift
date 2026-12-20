@@ -324,7 +324,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
         let red = UInt32((color.red * 255.0).rounded())
         let green = UInt32((color.green * 255.0).rounded())
         let blue = UInt32((color.blue * 255.0).rounded())
-        return 0xff000000 | (red << 16) | (green << 8) | blue
+        return (red << 16) | (green << 8) | blue
     }
 
     private func applyTelegramTheme() {
