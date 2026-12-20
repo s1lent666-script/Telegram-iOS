@@ -320,9 +320,11 @@ jobs:
               def on_plugin_load(self):
                   self.add_hook("messages.sendMessage")
               def pre_request_hook(self, request_name, account, request):
+                  self.pre_account = account
                   request.payload = "bW9kaWZpZWQ="
                   return HookResult(strategy=HookStrategy.MODIFY, request=request)
               def post_request_hook(self, request_name, account, response, error):
+                  self.post_account = account
                   if response is not None:
                       response.payload = "cmVzcG9uc2U="
                   self.last_error = error
@@ -333,10 +335,14 @@ jobs:
               pre_result = dispatch_pre_request("messages.sendMessage", 7, request_value)
               if pre_result.request.payload != "bW9kaWZpZWQ=" or pre_result.strategy is not HookStrategy.MODIFY:
                   raise SystemExit("Pre-request hook did not modify the serialized request payload")
+              if _loaded["request_probe"][1].pre_account != 7:
+                  raise SystemExit("Pre-request hook did not receive the real account ID")
               response_value = SimpleNamespace(payload="cmVzcG9uc2Vfb2xk")
               post_result = dispatch_post_request("messages.sendMessage", 7, response_value)
               if post_result.response.payload != "cmVzcG9uc2U=":
                   raise SystemExit("Post-request hook did not modify the serialized response payload")
+              if _loaded["request_probe"][1].post_account != 7:
+                  raise SystemExit("Post-request hook did not receive the real account ID")
               dispatch_post_request("messages.sendMessage", 7, None, "test network error")
               if _loaded["request_probe"][1].last_error != "test network error":
                   raise SystemExit("Post-request hook did not receive network error information")
