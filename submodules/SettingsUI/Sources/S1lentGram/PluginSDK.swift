@@ -343,13 +343,25 @@ public actor S1lentGramPythonRuntime {
         #endif
         let pythonHomeURL = resourcesRoot
             .appendingPathComponent("Python.xcframework", isDirectory: true)
-            .appendingPathComponent(sliceName, isDirectory: true)
+        let standardLibraryURL = pythonHomeURL
+            .appendingPathComponent("lib", isDirectory: true)
+            .appendingPathComponent("python3.11", isDirectory: true)
 
-        for directory in ["bin", "include", "lib"] {
-            let path = pythonHomeURL.appendingPathComponent(directory, isDirectory: true).path
-            guard FileManager.default.fileExists(atPath: path) else {
-                throw RuntimeError.pythonHomeNotFound
-            }
+        #if targetEnvironment(simulator) && arch(x86_64)
+        let extensionArchitecture = "lib-x86_64"
+        #else
+        let extensionArchitecture = "lib-arm64"
+        #endif
+
+        let extensionModulesURL = pythonHomeURL
+            .appendingPathComponent(sliceName, isDirectory: true)
+            .appendingPathComponent(extensionArchitecture, isDirectory: true)
+            .appendingPathComponent("python3.11", isDirectory: true)
+            .appendingPathComponent("lib-dynload", isDirectory: true)
+
+        guard FileManager.default.fileExists(atPath: standardLibraryURL.path),
+              FileManager.default.fileExists(atPath: extensionModulesURL.path) else {
+            throw RuntimeError.pythonHomeNotFound
         }
 
         let applicationPathURL = resourcesRoot.appendingPathComponent("app", isDirectory: true)
@@ -357,8 +369,14 @@ public actor S1lentGramPythonRuntime {
             throw RuntimeError.applicationPathNotFound
         }
 
+        // CPython reads the shared standard library relative to PYTHONHOME;
+        // PYTHONPATH adds the host SDK and the architecture-specific extension modules.
         setenv("PYTHONHOME", pythonHomeURL.path, 1)
-        setenv("PYTHONPATH", applicationPathURL.path, 1)
+        let pythonPath = [
+            applicationPathURL.path,
+            extensionModulesURL.path,
+        ].joined(separator: ":")
+        setenv("PYTHONPATH", pythonPath, 1)
 
         if Py_IsInitialized() == 0 {
             Py_Initialize()
