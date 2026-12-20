@@ -4395,6 +4395,17 @@ func settingsSearchableItems(
         ))
         
         allItems.append(SettingsSearchableItem(
+            id: "s1lentgram/appearance",
+            title: "Оформление S1lentGram",
+            alternate: ["цвет", "цвета", "тема", "rgb", "перекрасить", "accent", "appearance"],
+            icon: .appearance,
+            breadcrumbs: ["S1lentGram"],
+            present: { _, _, present in
+                present(.push, S1lentGramAppearanceViewController())
+            }
+        ))
+
+        allItems.append(SettingsSearchableItem(
             id: "s1lentgram/ai",
             title: "S1lentGram AI",
             alternate: ["ии", "ai", "ассистент", "искусственный интеллект"],
