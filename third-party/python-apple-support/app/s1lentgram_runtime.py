@@ -25,6 +25,10 @@ def load_plugin(plugin_id, source, permissions=()):
         ]
         if len(candidates) > 1:
             raise RuntimeError("A plugin file must define at most one BasePlugin subclass")
+        if candidates:
+            # BasePlugin needs the stable ID before __init__ so settings load
+            # from the correct per-plugin storage directory on first launch.
+            setattr(candidates[0], "__plugin_id__", plugin_id)
         instance = candidates[0]() if candidates else None
         if instance is not None:
             instance._plugin_id = plugin_id
