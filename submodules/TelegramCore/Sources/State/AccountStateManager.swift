@@ -573,6 +573,28 @@ public final class AccountStateManager {
         
         func addUpdateGroups(_ groups: [UpdateGroup]) {
             self.queue.async {
+                // Plugins observe incoming update data, but cannot mutate Telegram's authoritative
+                // pts/qts/seq state machine or prevent the normal update processor from running.
+                let pluginAccountId = self.accountPeerId.id._internalGetInt64Value()
+                for group in groups {
+                    let groupPayload = String(describing: group)
+                    S1lentGramCorePluginHooks.receivedUpdates(
+                        account: pluginAccountId,
+                        name: "UpdateGroup",
+                        payload: String(groupPayload.prefix(8192))
+                    )
+                    for update in group.updates {
+                        let mirror = Mirror(reflecting: update)
+                        let updateName = mirror.children.first?.label
+                            ?? String(describing: update).split(separator: "(", maxSplits: 1).first.map(String.init)
+                            ?? "unknown"
+                        S1lentGramCorePluginHooks.receivedUpdate(
+                            account: pluginAccountId,
+                            name: updateName,
+                            payload: String(String(describing: update).prefix(8192))
+                        )
+                    }
+                }
                 #if os(macOS)
                 for result in audioFileTranscriptionsFromUpdates(groups.flatMap { $0.updates }) {
                     self.audioFileTranscriptionUpdatesPipe.putNext(result)
