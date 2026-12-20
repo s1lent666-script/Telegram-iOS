@@ -36,6 +36,7 @@ def load_plugin(plugin_id, source, permissions=()):
             setattr(candidates[0], "__plugin_id__", plugin_id)
             instance = candidates[0]()
             instance._plugin_id = plugin_id
+            instance._plugin_permissions = frozenset(str(value) for value in permissions)
             instance._plugin_name = str(module.__dict__.get("__name__", plugin_id))
             instance.logger = __import__("base_plugin")._PluginLogger(plugin_id)
             instance.on_plugin_load()
