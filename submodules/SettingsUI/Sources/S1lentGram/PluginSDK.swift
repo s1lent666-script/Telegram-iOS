@@ -337,35 +337,24 @@ public actor S1lentGramPythonRuntime {
             throw RuntimeError.pythonResourcesBundleNotFound
         }
 
-        #if targetEnvironment(simulator)
-        let sliceName = "ios-arm64_x86_64-simulator"
-        #else
-        let sliceName = "ios-arm64"
-        #endif
-        let pythonHomeURL = resourcesRoot
-            .appendingPathComponent("Python.xcframework", isDirectory: true)
+        let pythonHomeURL = resourcesRoot.appendingPathComponent("PythonHome", isDirectory: true)
         let standardLibraryURL = pythonHomeURL
             .appendingPathComponent("lib", isDirectory: true)
             .appendingPathComponent("python3.11", isDirectory: true)
+        let extensionModulesURL = standardLibraryURL.appendingPathComponent("lib-dynload", isDirectory: true)
+        let pythonLibraryURL = pythonHomeURL
+            .appendingPathComponent("lib", isDirectory: true)
+            .appendingPathComponent("libpython3.11.dylib", isDirectory: false)
 
-        #if targetEnvironment(simulator) && arch(x86_64)
-        let extensionArchitecture = "lib-x86_64"
-        #else
-        let extensionArchitecture = "lib-arm64"
-        #endif
-
-        let extensionModulesURL = pythonHomeURL
-            .appendingPathComponent(sliceName, isDirectory: true)
-            .appendingPathComponent(extensionArchitecture, isDirectory: true)
-            .appendingPathComponent("python3.11", isDirectory: true)
-            .appendingPathComponent("lib-dynload", isDirectory: true)
-
-        guard FileManager.default.fileExists(atPath: standardLibraryURL.path),
-              FileManager.default.fileExists(atPath: extensionModulesURL.path) else {
+        guard FileManager.default.fileExists(atPath: pythonHomeURL.appendingPathComponent("bin").path),
+              FileManager.default.fileExists(atPath: pythonHomeURL.appendingPathComponent("include").path),
+              FileManager.default.fileExists(atPath: standardLibraryURL.path),
+              FileManager.default.fileExists(atPath: extensionModulesURL.path),
+              FileManager.default.fileExists(atPath: pythonLibraryURL.path) else {
             throw RuntimeError.pythonHomeNotFound
         }
 
-        let applicationPathURL = resourcesRoot.appendingPathComponent("app", isDirectory: true)
+        let applicationPathURL = pythonHomeURL.appendingPathComponent("app", isDirectory: true)
         guard FileManager.default.fileExists(atPath: applicationPathURL.path) else {
             throw RuntimeError.applicationPathNotFound
         }
