@@ -9,11 +9,8 @@ import CountrySelectionUI
 import QrCode
 import SwiftSignalKit
 import AccountContext
-import AnimatedStickerNode
-import TelegramAnimatedStickerNode
 import SolidRoundedButtonNode
 import AuthorizationUtils
-import ManagedAnimationNode
 import Markdown
 
 private final class PhoneAndCountryNode: ASDisplayNode {
@@ -312,8 +309,7 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
     private let theme: PresentationTheme
     private let hasOtherAccounts: Bool
     
-    private let animationNode: AnimatedStickerNode
-    private let managedAnimationNode: ManagedPhoneAnimationNode
+    private let animationNode: ASImageNode
     private let titleNode: ASTextNode
     private let titleActivateAreaNode: AccessibilityAreaNode
     private let noticeNode: ImmediateTextNode
@@ -397,11 +393,9 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         self.debugAction = debugAction
         self.hasOtherAccounts = hasOtherAccounts
         
-        self.animationNode = DefaultAnimatedStickerNodeImpl()
-        self.animationNode.setup(source: AnimatedStickerNodeLocalFileSource(name: "IntroPhone"), width: 256, height: 256, playbackMode: .once, mode: .direct(cachePathPrefix: nil))
-        
-        self.managedAnimationNode = ManagedPhoneAnimationNode()
-        self.managedAnimationNode.isHidden = true
+        self.animationNode = ASImageNode()
+        self.animationNode.image = UIImage(named: "S1lentGramLogo")
+        self.animationNode.contentMode = .scaleAspectFit
         
         self.titleNode = ASTextNode()
         self.titleNode.isUserInteractionEnabled = true
@@ -447,7 +441,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         self.addSubnode(self.contactSyncNode)
         self.addSubnode(self.proceedNode)
         self.addSubnode(self.animationNode)
-        self.addSubnode(self.managedAnimationNode)
         self.contactSyncNode.isHidden = true
         
         self.noticeNode.highlightAttributeAction = { attributes in
@@ -476,11 +469,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         self.phoneAndCountryNode.hasNumberUpdated = { [weak self] hasNumber in
             self?.proceedNode.isEnabled = hasNumber
         }
-        self.phoneAndCountryNode.keyPressed = { [weak self] num in
-            if let strongSelf = self, !strongSelf.managedAnimationNode.isHidden {
-                strongSelf.managedAnimationNode.animate(num: num)
-            }
-        }
         
         if let account = account {
             self.tokenEventsDisposable.set((account.updateLoginTokenEvents
@@ -493,10 +481,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
             self?.checkPhone?()
         }
         
-        self.animationNode.completed = { [weak self] _ in
-            self?.animationNode.removeFromSupernode()
-            self?.managedAnimationNode.isHidden = false
-        }
     }
     
     deinit {
@@ -566,7 +550,7 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
             self.contactSyncNode
         ]
         
-        self.animationNode.layer.animateScale(from: 0.3, to: 1.0, duration: 0.3)
+        self.animationNode.layer.animateScale(from: 0.75, to: 1.0, duration: 0.35)
 
         for node in nodes {
             node.alpha = 1.0
@@ -661,15 +645,7 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
             items.removeFirst()
             insets.top = navigationBarHeight
         }
-        if items.first?.node === self.animationNode {
-            self.animationNode.isHidden = false
-            self.animationNode.visibility = true
-            // The intro animation hands over to the managed one once it completes (and leaves its supernode).
-            self.managedAnimationNode.isHidden = self.animationNode.supernode != nil
-        } else {
-            self.animationNode.isHidden = true
-            self.managedAnimationNode.isHidden = true
-        }
+        self.animationNode.isHidden = items.first?.node !== self.animationNode
         
         let buttonFrame: CGRect
         if let forcedButtonFrame = self.forcedButtonFrame, (layout.inputHeight ?? 0.0).isZero {
@@ -684,7 +660,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         
         let _ = layoutAuthorizationItems(bounds: CGRect(origin: CGPoint(x: bandMinX, y: insets.top), size: CGSize(width: bandWidth, height: layout.size.height - insets.top - insets.bottom - additionalBottomInset)), items: items, transition: transition, failIfDoesNotFit: false)
         
-        transition.updateFrame(node: self.managedAnimationNode, frame: self.animationNode.frame)
         
         self.titleActivateAreaNode.frame = self.titleNode.frame
         // The notice may carry the "log in using Passkey" link: a link element whose activation is the link's tap.
