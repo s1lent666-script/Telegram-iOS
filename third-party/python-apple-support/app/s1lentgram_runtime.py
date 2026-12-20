@@ -2,7 +2,7 @@
 import re
 import sys
 import types
-from base_plugin import BasePlugin, HookResult, HookStrategy
+from base_plugin import AppEvent, BasePlugin, HookResult, HookStrategy
 
 _loaded = {}
 _PLUGIN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
@@ -198,6 +198,11 @@ def dispatch_updates(container_name, account, updates):
 def dispatch_app_event(event_type, plugin_id=None):
     """Notify loaded plugins, optionally targeting one lifecycle transition."""
     failures = []
+    if isinstance(event_type, str):
+        try:
+            event_type = AppEvent(event_type)
+        except ValueError:
+            pass
     target_ids = (plugin_id,) if plugin_id is not None else loaded_plugin_ids()
     for current_id in target_ids:
         loaded = _loaded.get(current_id)
