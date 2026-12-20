@@ -26,10 +26,8 @@ _MAX_WHEEL = 24 * 1024 * 1024
 _MAX_FILES = 6000
 _LOCK = threading.RLock()
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")
-_REQ_RE = re.compile(
-    r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]+\])?\s*"
-    r"(?:(===|~=|==|!=|<=|>=|<|>)\s*([A-Za-z0-9.*+!_-]+))?\s*$"
-)
+_REQ_HEAD_RE = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(.*)$")
+_SPEC_RE = re.compile(r"^(===|~=|==|!=|<=|>=|<|>)\s*([A-Za-z0-9.*+!_-]+)$")
 
 
 class DependencyError(RuntimeError):
@@ -54,36 +52,43 @@ def _version_key(value: str):
     return tuple((0, int(part)) if part.isdigit() else (1, part) for part in parts)
 
 
-def _satisfies(version: str, operator: str | None, wanted: str | None) -> bool:
-    if not operator or not wanted:
-        return True
-    if operator == "===":
-        return version == wanted
-    if operator == "==":
-        return version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1]))
-    if operator == "!=":
-        return not (version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1])))
-    left, right = _version_key(version), _version_key(wanted)
-    if operator == ">=": return left >= right
-    if operator == "<=": return left <= right
-    if operator == ">": return left > right
-    if operator == "<": return left < right
-    if operator == "~=":
-        if left < right: return False
-        prefix = wanted.split(".")
-        compatible_prefix = ".".join(prefix[:-1]) if len(prefix) > 1 else prefix[0]
-        return version == compatible_prefix or version.startswith(compatible_prefix + ".")
-    return False
+def _satisfies(version: str, specifiers) -> bool:
+    for operator, wanted in specifiers:
+        if operator == "===":
+            valid = version == wanted
+        elif operator == "==":
+            valid = version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1]))
+        elif operator == "!=":
+            valid = not (version == wanted or (wanted.endswith(".*") and version.startswith(wanted[:-1])))
+        elif operator == ">=": valid = _version_key(version) >= _version_key(wanted)
+        elif operator == "<=": valid = _version_key(version) <= _version_key(wanted)
+        elif operator == ">": valid = _version_key(version) > _version_key(wanted)
+        elif operator == "<": valid = _version_key(version) < _version_key(wanted)
+        elif operator == "~=":
+            prefix = wanted.split(".")
+            compatible_prefix = ".".join(prefix[:-1]) if len(prefix) > 1 else prefix[0]
+            valid = _version_key(version) >= _version_key(wanted) and (version == compatible_prefix or version.startswith(compatible_prefix + "."))
+        else: valid = False
+        if not valid:
+            return False
+    return True
 
 
 def parse_requirement(value: str):
-    if not isinstance(value, str) or ";" in value or " @ " in value:
-        raise DependencyError("Environment markers and direct URLs are not supported yet: " + str(value))
-    match = _REQ_RE.fullmatch(value)
+    if not isinstance(value, str) or ";" in value or " @ " in value or "[" in value or "]" in value:
+        raise DependencyError("Environment markers, extras and direct URLs are not supported yet: " + str(value))
+    match = _REQ_HEAD_RE.fullmatch(value)
     if not match:
         raise DependencyError("Unsupported PEP 508 requirement: " + str(value))
-    name, operator, version = match.groups()
-    return _canonical(name), operator, version
+    name, specifier_text = match.groups()
+    specifiers = []
+    if specifier_text.strip():
+        for raw in specifier_text.split(","):
+            spec = _SPEC_RE.fullmatch(raw.strip())
+            if not spec:
+                raise DependencyError("Unsupported version constraint: " + str(value))
+            specifiers.append((spec.group(1), spec.group(2)))
+    return _canonical(name), tuple(specifiers)
 
 
 def _read_url(url: str, limit: int) -> bytes:
@@ -208,7 +213,7 @@ def _safe_extract_wheel(data: bytes, destination: Path):
                     shutil.copyfileobj(source, output)
 
 
-def _resolve_and_install(name: str, operator, wanted, root: Path, state, resolving: set[str], installed_for_plugin: set[str]):
+def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: set[str], installed_for_plugin: set[str]):
     if name in resolving:
         return
     resolving.add(name)
@@ -216,26 +221,26 @@ def _resolve_and_install(name: str, operator, wanted, root: Path, state, resolvi
         package_record = state["packages"].get(name)
         if package_record:
             active_version = package_record.get("version", "")
-            if _satisfies(active_version, operator, wanted):
+            if _satisfies(active_version, specifiers):
                 installed_for_plugin.add(name)
                 for dependency in package_record.get("requires", []):
-                    dep_name, dep_op, dep_version = parse_requirement(dependency)
-                    _resolve_and_install(dep_name, dep_op, dep_version, root, state, resolving, installed_for_plugin)
+                    dep_name, dep_specifiers = parse_requirement(dependency)
+                    _resolve_and_install(dep_name, dep_specifiers, root, state, resolving, installed_for_plugin)
                 return
             raise DependencyError(
                 "Version conflict for " + name + ": installed " + active_version +
-                " does not satisfy " + str(operator or "") + str(wanted or "any")
+                " does not satisfy " + ",".join(op + ver for op, ver in specifiers) or "any"
             )
 
         metadata = _pypi_json(name)
         releases = metadata.get("releases", {})
         choices = sorted(
-            (version for version, files in releases.items() if _wheel_for_release(files) and _satisfies(version, operator, wanted)),
+            (version for version, files in releases.items() if _wheel_for_release(files) and _satisfies(version, specifiers)),
             key=_version_key,
             reverse=True,
         )
         if not choices:
-            raise DependencyError("No compatible pure-Python wheel for " + name + " " + str(operator or "") + str(wanted or ""))
+            raise DependencyError("No compatible pure-Python wheel for " + name + " " + ",".join(op + ver for op, ver in specifiers))
         version = choices[0]
         wheel = _wheel_for_release(releases[version])
         wheel_data = _read_url(wheel["url"], _MAX_WHEEL)
@@ -277,8 +282,8 @@ def _resolve_and_install(name: str, operator, wanted, root: Path, state, resolvi
         installed_for_plugin.add(name)
         _save_state(root, state)
         for dependency in unconditional:
-            dep_name, dep_op, dep_version = parse_requirement(dependency)
-            _resolve_and_install(dep_name, dep_op, dep_version, root, state, resolving, installed_for_plugin)
+            dep_name, dep_specifiers = parse_requirement(dependency)
+            _resolve_and_install(dep_name, dep_specifiers, root, state, resolving, installed_for_plugin)
     finally:
         resolving.discard(name)
 
@@ -310,8 +315,8 @@ def install_plugin_requirements(plugin_id: str, source: str):
         state.setdefault("packages", {})
         resolved = set()
         for requirement in requirements:
-            name, operator, version = parse_requirement(requirement)
-            _resolve_and_install(name, operator, version, root, state, set(), resolved)
+            name, specifiers = parse_requirement(requirement)
+            _resolve_and_install(name, specifiers, root, state, set(), resolved)
         state["plugins"][plugin_id] = sorted(resolved)
         _save_state(root, state)
         if str(packages_dir) not in sys.path:
