@@ -12,6 +12,68 @@ import NetworkLogging
 
 import EncryptionProvider
 
+/// A dependency-inversion bridge: TelegramCore never imports the SettingsUI/Python runtime.
+/// The application installs handlers after its plugin runtime has initialized.
+public enum S1lentGramCorePluginHooks {
+    public struct RequestDecision {
+        public let payload: Data?
+        public let cancelled: Bool
+
+        public init(payload: Data? = nil, cancelled: Bool = false) {
+            self.payload = payload
+            self.cancelled = cancelled
+        }
+    }
+
+    private static let lock = NSLock()
+    private static var preRequestHandler: ((String, Data) -> RequestDecision)?
+    private static var postRequestHandler: ((String, Data?, String?) -> Data?)?
+    private static var updateHandler: ((Int64, String, String) -> Void)?
+    private static var updatesHandler: ((Int64, String, String) -> Void)?
+
+    public static func install(
+        preRequest: ((String, Data) -> RequestDecision)?,
+        postRequest: ((String, Data?, String?) -> Data?)?,
+        update: ((Int64, String, String) -> Void)?,
+        updates: ((Int64, String, String) -> Void)?
+    ) {
+        self.lock.lock()
+        self.preRequestHandler = preRequest
+        self.postRequestHandler = postRequest
+        self.updateHandler = update
+        self.updatesHandler = updates
+        self.lock.unlock()
+    }
+
+    fileprivate static func beforeRequest(name: String, payload: Data) -> RequestDecision {
+        self.lock.lock()
+        let handler = self.preRequestHandler
+        self.lock.unlock()
+        return handler?(name, payload) ?? RequestDecision()
+    }
+
+    fileprivate static func afterRequest(name: String, payload: Data?, error: String?) -> Data? {
+        self.lock.lock()
+        let handler = self.postRequestHandler
+        self.lock.unlock()
+        return handler?(name, payload, error)
+    }
+
+    static func receivedUpdate(account: Int64, name: String, payload: String) {
+        self.lock.lock()
+        let handler = self.updateHandler
+        self.lock.unlock()
+        handler?(account, name, payload)
+    }
+
+    static func receivedUpdates(account: Int64, name: String, payload: String) {
+        self.lock.lock()
+        let handler = self.updatesHandler
+        self.lock.unlock()
+        handler?(account, name, payload)
+    }
+}
+
 public enum ConnectionStatus: Equatable {
     case waitingForNetwork
     case connecting(proxyAddress: String?, proxyHasConnectionIssues: Bool)
@@ -1464,13 +1526,21 @@ public final class Network: NSObject {
     func requestWithAdditionalInfo<T>(_ data: (FunctionDescription, Buffer, DeserializeFunctionResponse<T>), info: NetworkRequestAdditionalInfo, tag: NetworkRequestDependencyTag? = nil, automaticFloodWait: Bool = true, onFloodWaitError: ((String) -> Void)? = nil) -> Signal<NetworkRequestResult<T>, MTRpcError> {
         let requestService = self.requestService
         let requestGate = self.requestGate
+        let requestName = WrappedFunctionDescription(data.0).name
         return Signal { [requestService, requestGate] subscriber in
+            let decision = S1lentGramCorePluginHooks.beforeRequest(name: requestName, payload: data.1.makeData())
+            if decision.cancelled {
+                subscriber.putError(MTRpcError(errorCode: 499, errorDescription: "S1LENTGRAM_PLUGIN_CANCELLED"))
+                return EmptyDisposable
+            }
+            let requestPayload = decision.payload ?? data.1.makeData()
             let request = NetworkEngineRequest(
-                payload: data.1.makeData(),
+                payload: requestPayload,
                 metadata: WrappedRequestMetadata(metadata: WrappedFunctionDescription(data.0), tag: tag),
                 shortMetadata: WrappedRequestShortMetadata(shortMetadata: WrappedShortFunctionDescription(data.0)),
                 parse: { response in
-                    if let result = data.2.parse(Buffer(data: response)) {
+                    let responsePayload = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: response, error: nil) ?? response
+                    if let result = data.2.parse(Buffer(data: responsePayload)) {
                         return BoxedMessage(result)
                     }
                     return nil
@@ -1499,6 +1569,7 @@ public final class Network: NSObject {
                             subscriber.putError(MTRpcError(errorCode: 500, errorDescription: "TL_VERIFICATION_ERROR"))
                         }
                     case let .failure(failure):
+                        _ = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: nil, error: String(describing: failure.error))
                         subscriber.putError(failure.error)
                     }
                 }
@@ -1514,14 +1585,22 @@ public final class Network: NSObject {
         let requestService = self.requestService
         let requestGate = self.requestGate
         let launchLeadAvailable = self.launchLeadAvailable
+        let requestName = WrappedFunctionDescription(data.0).name
         return Signal { [requestService, requestGate] subscriber in
+            let decision = S1lentGramCorePluginHooks.beforeRequest(name: requestName, payload: data.1.makeData())
+            if decision.cancelled {
+                subscriber.putError(MTRpcError(errorCode: 499, errorDescription: "S1LENTGRAM_PLUGIN_CANCELLED"))
+                return EmptyDisposable
+            }
+            let requestPayload = decision.payload ?? data.1.makeData()
             let isLaunchLead = asLaunchLead && launchLeadAvailable.swap(false)
             let request = NetworkEngineRequest(
-                payload: data.1.makeData(),
+                payload: requestPayload,
                 metadata: WrappedRequestMetadata(metadata: WrappedFunctionDescription(data.0), tag: tag),
                 shortMetadata: WrappedRequestShortMetadata(shortMetadata: WrappedShortFunctionDescription(data.0)),
                 parse: { response in
-                    if let result = data.2.parse(Buffer(data: response)) {
+                    let responsePayload = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: response, error: nil) ?? response
+                    if let result = data.2.parse(Buffer(data: responsePayload)) {
                         return BoxedMessage(result)
                     }
                     return nil
@@ -1542,6 +1621,7 @@ public final class Network: NSObject {
                             subscriber.putError(MTRpcError(errorCode: 500, errorDescription: "TL_VERIFICATION_ERROR"))
                         }
                     case let .failure(failure):
+                        _ = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: nil, error: String(describing: failure.error))
                         subscriber.putError(failure.error)
                     }
                 }
