@@ -77,6 +77,8 @@ class BasePlugin:
     def __init__(self):
         self._plugin_id = str(getattr(self.__class__, "__plugin_id__", self.__class__.__name__))
         self._plugin_name = self.__class__.__name__
+        # Settings recovery can emit warnings; initialize the logger before
+        # reading persisted data so malformed JSON never aborts plugin startup.
         self.logger = _PluginLogger(self._plugin_id)
         self._settings: Dict[str, Any] = self._load_settings()
         self._hooks = set()
