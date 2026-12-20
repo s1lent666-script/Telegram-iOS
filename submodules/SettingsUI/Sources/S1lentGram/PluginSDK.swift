@@ -165,6 +165,24 @@ public actor S1lentGramPluginRuntime {
         )
     }
 
+    /// Loads persisted user grants and activates enabled plugins in one host call.
+    public func activateEnabledPlugins(
+        from store: S1lentGramPluginStore,
+        permissionStore: S1lentGramPluginPermissionStore
+    ) async throws -> ActivationReport {
+        let installed = try await store.installedPlugins()
+        var grantsByPluginID: [String: Set<S1lentGramPluginCapability>] = [:]
+        for record in installed where record.isEnabled {
+            grantsByPluginID[record.manifest.id] = try await permissionStore.grantedCapabilities(
+                for: record.manifest.id
+            )
+        }
+        return try await self.activateEnabledPlugins(
+            from: store,
+            grantsByPluginID: grantsByPluginID
+        )
+    }
+
     public func stop(id: String) async {
         guard self.activePluginIDs.remove(id) != nil,
               let implementation = self.implementations[id] else {
