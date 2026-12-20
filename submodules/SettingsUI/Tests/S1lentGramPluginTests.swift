@@ -2,6 +2,25 @@ import XCTest
 @testable import SettingsUI
 
 final class S1lentGramPluginTests: XCTestCase {
+    @MainActor
+    func testAppearanceStoreSavesLoadsAndDeletesNamedThemes() throws {
+        let suiteName = "S1lentGramAppearanceTests.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = S1lentGramAppearanceStore(defaults: defaults)
+        let appearance = S1lentGramAppearance(
+            preset: .custom,
+            accent: S1lentGramRGBColor(red: 0.3, green: 0.2, blue: 0.8),
+            outgoingBubble: S1lentGramRGBColor(red: 0.8, green: 0.2, blue: 0.3),
+            chatBackground: S1lentGramRGBColor(red: 0.02, green: 0.03, blue: 0.04)
+        )
+        try store.saveTheme(appearance, named: "Midnight")
+        XCTAssertEqual(store.savedThemeNames(), ["Midnight"])
+        XCTAssertEqual(store.savedTheme(named: "Midnight"), appearance)
+        store.removeTheme(named: "Midnight")
+        XCTAssertTrue(store.savedThemeNames().isEmpty)
+    }
+
     func testAppearanceRGBValuesAreClamped() {
         let color = S1lentGramRGBColor(red: 1.5, green: -0.2, blue: .nan)
         XCTAssertEqual(color.red, 1.0)
