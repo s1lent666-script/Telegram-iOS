@@ -162,6 +162,31 @@ def dispatch_post_request(request_name, account, response, error=None):
     )
 
 
+def _native_namespace_value(value):
+    if isinstance(value, dict):
+        return SimpleNamespace(**{str(key): _native_namespace_value(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return [_native_namespace_value(item) for item in value]
+    return value
+
+
+def make_native_update(update_name, payload):
+    """Turn a JSON snapshot of a Telegram update into a convenient attribute object."""
+    try:
+        decoded = json.loads(payload) if isinstance(payload, str) else payload
+    except (TypeError, ValueError):
+        decoded = payload
+    if isinstance(decoded, dict):
+        update = _native_namespace_value(decoded)
+        if not isinstance(update, SimpleNamespace):
+            update = SimpleNamespace()
+    else:
+        update = SimpleNamespace()
+    update.name = str(update_name)
+    update.payload = _native_namespace_value(decoded)
+    return update
+
+
 def dispatch_update(update_name, account, update):
     """Run update hooks registered for the matching Telegram update constructor."""
     modified = False
