@@ -18,6 +18,10 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private let redSlider = UISlider()
     private let greenSlider = UISlider()
     private let blueSlider = UISlider()
+    private let bubbleRedSlider = UISlider()
+    private let bubbleGreenSlider = UISlider()
+    private let bubbleBlueSlider = UISlider()
+    private let bubbleValueLabel = UILabel()
     private let colorValueLabel = UILabel()
     private let statusLabel = UILabel()
 
@@ -152,6 +156,27 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.colorValueLabel.textColor = UIColor(white: 0.75, alpha: 1)
         content.addArrangedSubview(self.colorValueLabel)
 
+        content.addArrangedSubview(self.sectionTitle("Цвет исходящих сообщений"))
+        let initialBubble = self.appearance.outgoingBubble ?? self.appearance.accent
+        self.configureSlider(self.bubbleRedSlider, title: "Красный", value: initialBubble.red)
+        self.configureSlider(self.bubbleGreenSlider, title: "Зелёный", value: initialBubble.green)
+        self.configureSlider(self.bubbleBlueSlider, title: "Синий", value: initialBubble.blue)
+        for (name, slider) in [("R", self.bubbleRedSlider), ("G", self.bubbleGreenSlider), ("B", self.bubbleBlueSlider)] {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 10
+            let label = UILabel()
+            label.text = name
+            label.textColor = UIColor(white: 0.8, alpha: 1)
+            label.widthAnchor.constraint(equalToConstant: 20).isActive = true
+            row.addArrangedSubview(label)
+            row.addArrangedSubview(slider)
+            content.addArrangedSubview(row)
+        }
+        self.bubbleValueLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+        self.bubbleValueLabel.textColor = UIColor(white: 0.75, alpha: 1)
+        content.addArrangedSubview(self.bubbleValueLabel)
+
         let save = UIButton(type: .system)
         save.setTitle("Сохранить оформление", for: .normal)
         save.setTitleColor(.white, for: .normal)
@@ -177,6 +202,10 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.redSlider.addTarget(self, action: #selector(self.rgbChanged), for: .valueChanged)
         self.greenSlider.addTarget(self, action: #selector(self.rgbChanged), for: .valueChanged)
         self.blueSlider.addTarget(self, action: #selector(self.rgbChanged), for: .valueChanged)
+        self.bubbleRedSlider.addTarget(self, action: #selector(self.bubbleRGBChanged), for: .valueChanged)
+        self.bubbleGreenSlider.addTarget(self, action: #selector(self.bubbleRGBChanged), for: .valueChanged)
+        self.bubbleBlueSlider.addTarget(self, action: #selector(self.bubbleRGBChanged), for: .valueChanged)
+        self.syncSliders()
         self.updatePreview()
     }
 
@@ -199,6 +228,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private func selectPreset(_ preset: S1lentGramColorPreset) {
         self.appearance.preset = preset
         self.appearance.accent = S1lentGramAppearance.color(for: preset)
+        self.appearance.outgoingBubble = nil
         self.syncSliders()
         self.updatePreview()
         self.persistAndApply()
@@ -208,6 +238,33 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.redSlider.value = Float(self.appearance.accent.red * 255)
         self.greenSlider.value = Float(self.appearance.accent.green * 255)
         self.blueSlider.value = Float(self.appearance.accent.blue * 255)
+        let bubble = self.appearance.outgoingBubble ?? self.appearance.accent
+        self.bubbleRedSlider.value = Float(bubble.red * 255)
+        self.bubbleGreenSlider.value = Float(bubble.green * 255)
+        self.bubbleBlueSlider.value = Float(bubble.blue * 255)
+    }
+
+    @objc private func bubbleRGBChanged() {
+        self.appearance.outgoingBubble = S1lentGramRGBColor(
+            red: Double(self.bubbleRedSlider.value / 255),
+            green: Double(self.bubbleGreenSlider.value / 255),
+            blue: Double(self.bubbleBlueSlider.value / 255)
+        )
+        self.updateBubbleValue()
+        self.persistAndApply()
+    }
+
+    private func updateBubbleValue() {
+        let color = self.appearance.outgoingBubble ?? self.appearance.accent
+        self.bubbleValueLabel.text = String(
+            format: "RGB  %d, %d, %d   ·   #%02X%02X%02X",
+            Int((color.red * 255).rounded()),
+            Int((color.green * 255).rounded()),
+            Int((color.blue * 255).rounded()),
+            Int((color.red * 255).rounded()),
+            Int((color.green * 255).rounded()),
+            Int((color.blue * 255).rounded())
+        )
     }
 
     @objc private func rgbChanged() {
@@ -236,6 +293,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
             Int((self.appearance.accent.green * 255).rounded()),
             Int((self.appearance.accent.blue * 255).rounded())
         )
+        self.updateBubbleValue()
     }
 
     private func persistAndApply() {
@@ -258,6 +316,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private func applyTelegramTheme() {
         let accountManager = self.context.sharedContext.accountManager
         let color = self.argb(self.appearance.accent)
+        let bubbleColor = self.argb(self.appearance.outgoingBubble ?? self.appearance.accent)
         let _ = accountManager.transaction { transaction -> Void in
             transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
                 let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
@@ -268,7 +327,7 @@ public final class S1lentGramAppearanceViewController: ViewController {
                         index: -1,
                         baseColor: .custom,
                         accentColor: color,
-                        bubbleColors: [color]
+                        bubbleColors: [bubbleColor]
                     )
                 }
                 return EnginePreferencesEntry(current.withUpdatedThemeSpecificAccentColors(accentColors))
