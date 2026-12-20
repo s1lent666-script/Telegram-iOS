@@ -342,6 +342,13 @@ jobs:
               menu_items = registered_menu_items()
               if len(menu_items) != 2 or menu_items[0][2].text != "high":
                   raise SystemExit("Plugin menu priority ordering failed")
+              from s1lentgram_runtime import describe_plugin_menu_items, dispatch_menu_item
+              menu_probe_items = describe_plugin_menu_items("menu_probe")
+              if len(menu_probe_items) != 2 or menu_probe_items[0]["text"] != "high":
+                  raise SystemExit("Native plugin menu descriptors were not exported in priority order")
+              menu_output = dispatch_menu_item("menu_probe", "menu_probe:2")
+              if menu_output is not None:
+                  raise SystemExit("Menu callback returned an unexpected value")
               if not unload_plugin("menu_probe"):
                   raise SystemExit("Menu test plugin did not unload")
 
