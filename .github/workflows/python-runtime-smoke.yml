@@ -829,6 +829,25 @@ jobs:
                   raise SystemExit("Update-group hooks do not use the stable account record ID")
               if "let pluginAccountId = network.accountId" not in update_interpreter_source:
                   raise SystemExit("Typed-update hooks do not use the stable account record ID")
+              native_executor_source = Path("submodules/SettingsUI/Sources/S1lentGram/S1lentGramNativeActionExecutor.swift").read_text(encoding="utf-8")
+              chat_context_source = Path("submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift").read_text(encoding="utf-8")
+              plugin_manager_source = Path("submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift").read_text(encoding="utf-8")
+              for action, capability in (
+                  ("copy_text", "clipboard.write"),
+                  ("open_url", "url.open"),
+                  ("haptic", "device.haptics"),
+                  ("show_alert", "system.dialog"),
+                  ("share_text", "share.present"),
+                  ("show_notification", "notifications.post"),
+              ):
+                  if f'case "{action}": return "{capability}"' not in native_executor_source:
+                      raise SystemExit("Native action is missing its mandatory capability mapping: " + action)
+              if 'action["required_permission"] as? String == required' not in native_executor_source:
+                  raise SystemExit("Native action executor does not fail closed on missing/mismatched permissions")
+              if "S1lentGramNativeActionExecutor.execute(" not in chat_context_source:
+                  raise SystemExit("Telegram chat context menu does not execute native plugin actions")
+              if "S1lentGramNativeActionExecutor.execute(" not in plugin_manager_source:
+                  raise SystemExit("Plugin manager does not execute native plugin actions")
 
               # Parse edited app integration points without building the app or IPA.
               subprocess.run(
