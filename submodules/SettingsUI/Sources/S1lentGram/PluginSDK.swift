@@ -454,12 +454,16 @@ public actor S1lentGramPythonRuntime {
         except Exception as _s1lentgram_dependency_error:
             _s1lentgram_dependency_error_text = str(_s1lentgram_dependency_error)
             raise
-        _s1lentgram_runtime.load_plugin(
-            _s1lentgram_plugin_id,
-            _s1lentgram_source,
-            _s1lentgram_permissions,
-        )
-        _s1lentgram_runtime.dispatch_app_event("start", _s1lentgram_plugin_id)
+        try:
+            _s1lentgram_runtime.load_plugin(
+                _s1lentgram_plugin_id,
+                _s1lentgram_source,
+                _s1lentgram_permissions,
+            )
+            _s1lentgram_runtime.dispatch_app_event("start", _s1lentgram_plugin_id)
+        except Exception:
+            _s1lentgram_dependencies.release_plugin_requirements(_s1lentgram_plugin_id)
+            raise
         """
         let status = bootstrap.withCString { sourcePointer in
             PyRun_SimpleStringFlags(sourcePointer, nil)
