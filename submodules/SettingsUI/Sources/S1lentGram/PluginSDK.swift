@@ -249,6 +249,7 @@ public actor S1lentGramPythonRuntime {
         case incompatiblePythonVersion(String)
         case initializationFailed
         case executionFailed(Int32)
+        case dependencyInstallationFailed(String)
     }
 
     public init() {}
@@ -444,9 +445,13 @@ public actor S1lentGramPythonRuntime {
         _s1lentgram_plugin_id = '\(pluginID)'
         _s1lentgram_permissions = \(permissionLiteral)
         _s1lentgram_source = _s1lentgram_base64.b64decode('\(sourceBase64)').decode('utf-8')
-        _s1lentgram_dependencies.install_plugin_requirements(
-            _s1lentgram_plugin_id, _s1lentgram_source
-        )
+        try:
+            _s1lentgram_dependencies.install_plugin_requirements(
+                _s1lentgram_plugin_id, _s1lentgram_source
+            )
+        except Exception as _s1lentgram_dependency_error:
+            _s1lentgram_dependency_error_text = str(_s1lentgram_dependency_error)
+            raise
         _s1lentgram_runtime.load_plugin(
             _s1lentgram_plugin_id,
             _s1lentgram_source,
@@ -457,6 +462,12 @@ public actor S1lentGramPythonRuntime {
             PyRun_SimpleStringFlags(sourcePointer, nil)
         }
         guard status == 0 else {
+            if let mainModule = "__main__".withCString({ PyImport_AddModule($0) }),
+               let globals = PyModule_GetDict(mainModule),
+               let errorObject = "_s1lentgram_dependency_error_text".withCString({ PyDict_GetItemString(globals, $0) }),
+               let errorPointer = PyUnicode_AsUTF8(errorObject) {
+                throw RuntimeError.dependencyInstallationFailed(String(cString: errorPointer))
+            }
             throw RuntimeError.executionFailed(status)
         }
         #else
