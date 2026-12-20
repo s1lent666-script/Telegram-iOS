@@ -210,7 +210,7 @@ extension SettingsScreen {
         case .dataAndStorage:
             self.trimPush(dataAndStorageController(context: context))
         case .appearance:
-            self.trimPush(themeSettingsController(context: context))
+            self.trimPush(S1lentGramAppearanceViewController(context: context))
         case .language:
             self.trimPush(LocalizationListController(context: context))
         case .premium:
