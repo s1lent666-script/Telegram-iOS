@@ -12,6 +12,7 @@ import AccountContext
 import SolidRoundedButtonNode
 import AuthorizationUtils
 import Markdown
+import ManagedAnimationNode
 
 private final class PhoneAndCountryNode: ASDisplayNode {
     let strings: PresentationStrings
@@ -656,7 +657,6 @@ final class AuthorizationSequencePhoneEntryControllerNode: ASDisplayNode {
         
         transition.updateFrame(node: self.proceedNode, frame: buttonFrame)
         
-        self.animationNode.updateLayout(size: animationSize)
         
         let _ = layoutAuthorizationItems(bounds: CGRect(origin: CGPoint(x: bandMinX, y: insets.top), size: CGSize(width: bandWidth, height: layout.size.height - insets.top - insets.bottom - additionalBottomInset)), items: items, transition: transition, failIfDoesNotFit: false)
         
