@@ -29,6 +29,36 @@ final class S1lentGramPluginTests: XCTestCase {
         XCTAssertEqual(manifest.requestedCapabilities, [.executePython, .observeChatEvents])
     }
 
+    func testImporterReadsExteragramMetadataAndRequiresPythonConsent() throws {
+        let source = """
+        __id__ = "hello_world"
+        __name__ = "Hello World"
+        __description__ = "Exteragram sample"
+        __author__ = "@tester"
+        __version__ = "1.0.0"
+        __icon__ = "exteraPlugins/1"
+        __app_version__ = ">=12.5.1"
+        __sdk_version__ = ">=1.4.4.3"
+        __requirements__ = ["mpmath", "tinydb"]
+        __category__ = ["chats", "tools"]
+        """
+        let manifest = try S1lentGramPluginImporter.parse(data: Data(source.utf8))
+        XCTAssertEqual(manifest.id, "hello_world")
+        XCTAssertEqual(manifest.icon, "exteraPlugins/1")
+        XCTAssertEqual(manifest.appVersion, ">=12.5.1")
+        XCTAssertEqual(manifest.sdkVersion, ">=1.4.4.3")
+        XCTAssertEqual(manifest.requirements, ["mpmath", "tinydb"])
+        XCTAssertEqual(manifest.categories, ["chats", "tools"])
+        XCTAssertEqual(manifest.requestedCapabilities, [.executePython])
+    }
+
+    func testImporterSupportsLegacyMinimumVersionMetadata() throws {
+        let source = "__id__ = \"legacy_plugin\"\\n__name__ = \"Legacy\"\\n__min_version__ = \"12.0\""
+        let manifest = try S1lentGramPluginImporter.parse(data: Data(source.utf8))
+        XCTAssertEqual(manifest.appVersion, ">=12.0")
+        XCTAssertEqual(manifest.requestedCapabilities, [.executePython])
+    }
+
     func testImporterRejectsUnknownCapability() {
         let source = self.validPlugin + "\n__permissions__ = \"python.execute, filesystem.root\""
         XCTAssertThrowsError(try S1lentGramPluginImporter.parse(data: Data(source.utf8))) { error in
