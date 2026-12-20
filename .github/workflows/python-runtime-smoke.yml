@@ -132,20 +132,20 @@ jobs:
               python_home = root / "PythonHome"
               python_home.mkdir()
               import shutil
-              shutil.copytree(slice_path / "bin", python_home / "bin", symlinks=True)
-              shutil.copytree(slice_path / "include", python_home / "include", symlinks=True)
+              shutil.copytree(slice_path / "bin", python_home / "bin", symlinks=False)
+              shutil.copytree(slice_path / "include", python_home / "include", symlinks=False)
               python_lib = python_home / "lib"
               python_lib.mkdir()
               shutil.copy2(slice_path / "lib" / "libpython3.11.dylib", python_lib / "libpython3.11.dylib")
               shutil.copytree(
                   xcframework / "lib" / "python3.11",
                   python_lib / "python3.11",
-                  symlinks=True,
+                  symlinks=False,
               )
               shutil.copytree(
                   slice_path / "lib-arm64" / "python3.11" / "lib-dynload",
                   python_lib / "python3.11" / "lib-dynload",
-                  symlinks=True,
+                  symlinks=False,
               )
               for required in (
                   "bin", "include", "lib/libpython3.11.dylib",
@@ -157,7 +157,7 @@ jobs:
               shutil.copytree(
                   Path("third-party/python-apple-support/app"),
                   host_sdk,
-                  symlinks=True,
+                  symlinks=False,
               )
               print("Reconstructed CPython home:", python_home)
 
