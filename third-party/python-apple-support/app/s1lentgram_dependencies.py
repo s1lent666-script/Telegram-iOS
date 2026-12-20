@@ -376,6 +376,37 @@ def _resolve_and_install(name: str, specifiers, root: Path, state, resolving: se
         resolving.discard(name)
 
 
+def _cleanup_unreferenced_packages(root: Path, state):
+    referenced = {name for values in state.get("plugins", {}).values() for name in values}
+    packages_dir = root / "site-packages"
+    retained_files = {
+        file_name
+        for package_name, package_record in state.get("packages", {}).items()
+        if package_name in referenced
+        for file_name in package_record.get("files", [])
+    }
+    for name, record in list(state.get("packages", {}).items()):
+        if name in referenced:
+            continue
+        for file_name in record.get("files", []):
+            if file_name in retained_files:
+                continue
+            target = packages_dir.joinpath(*PurePosixPath(file_name).parts)
+            try:
+                if target.is_file() or target.is_symlink():
+                    target.unlink()
+            except OSError:
+                pass
+        state["packages"].pop(name, None)
+    if packages_dir.exists():
+        for directory in sorted((p for p in packages_dir.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
+            try:
+                directory.rmdir()
+            except OSError:
+                pass
+    _save_state(root, state)
+
+
 def install_plugin_requirements(plugin_id: str, source: str):
     """AST-read __requirements__, install pure wheels and add their import path."""
     if not isinstance(plugin_id, str) or not re.fullmatch(r"[A-Za-z0-9._-]{1,80}", plugin_id):
@@ -402,13 +433,19 @@ def install_plugin_requirements(plugin_id: str, source: str):
         state.setdefault("plugins", {})
         state.setdefault("packages", {})
         resolved = set()
-        for requirement in requirements:
-            if not _marker_applies(requirement):
-                continue
-            name, specifiers = parse_requirement(requirement)
-            _resolve_and_install(name, specifiers, root, state, set(), resolved)
-        state["plugins"][plugin_id] = sorted(resolved)
-        _save_state(root, state)
+        try:
+            for requirement in requirements:
+                if not _marker_applies(requirement):
+                    continue
+                name, specifiers = parse_requirement(requirement)
+                _resolve_and_install(name, specifiers, root, state, set(), resolved)
+            state["plugins"][plugin_id] = sorted(resolved)
+            _cleanup_unreferenced_packages(root, state)
+        except Exception:
+            # Keep a previous successful dependency set intact and discard only
+            # newly installed packages that no installed plugin references.
+            _cleanup_unreferenced_packages(root, state)
+            raise
         if str(packages_dir) not in sys.path:
             sys.path.insert(0, str(packages_dir))
     return tuple(sorted(resolved))
@@ -420,31 +457,4 @@ def release_plugin_requirements(plugin_id: str):
     with _LOCK:
         state = _installed_state(root)
         state.setdefault("plugins", {}).pop(plugin_id, None)
-        referenced = {name for values in state.get("plugins", {}).values() for name in values}
-        packages_dir = root / "site-packages"
-        retained_files = {
-            file_name
-            for package_name, package_record in state.get("packages", {}).items()
-            if package_name in referenced
-            for file_name in package_record.get("files", [])
-        }
-        for name, record in list(state.get("packages", {}).items()):
-            if name in referenced:
-                continue
-            for file_name in record.get("files", []):
-                if file_name in retained_files:
-                    continue
-                target = packages_dir.joinpath(*PurePosixPath(file_name).parts)
-                try:
-                    if target.is_file() or target.is_symlink():
-                        target.unlink()
-                except OSError:
-                    pass
-            state["packages"].pop(name, None)
-        if packages_dir.exists():
-            for directory in sorted((p for p in packages_dir.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True):
-                try:
-                    directory.rmdir()
-                except OSError:
-                    pass
-        _save_state(root, state)
+        _cleanup_unreferenced_packages(root, state)
