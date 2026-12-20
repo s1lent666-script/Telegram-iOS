@@ -66,6 +66,7 @@ class BasePlugin:
 
     def __init__(self):
         self._plugin_id = str(getattr(self, "__plugin_id__", self.__class__.__name__))
+        self._plugin_name = self.__class__.__name__
         self.logger = _PluginLogger(self._plugin_id)
         self._settings: Dict[str, Any] = {}
         self._hooks = set()
@@ -73,7 +74,7 @@ class BasePlugin:
         self._next_menu_id = 1
 
     def getName(self) -> str:
-        return str(globals().get("__name__", self._plugin_id))
+        return str(self._plugin_name)
 
     def get_setting(self, key: str, default=None):
         return self._settings.get(key, default)
