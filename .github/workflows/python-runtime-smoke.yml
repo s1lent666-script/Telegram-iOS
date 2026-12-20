@@ -302,9 +302,11 @@ jobs:
                   self.add_on_update_hook("updateNewMessage")
                   self.add_on_updates_hook("Updates")
               def on_update_hook(self, update_name, account, update):
+                  self.update_account = account
                   update.seen_by_plugin = True
                   return HookResult(strategy=HookStrategy.MODIFY, update=update)
               def on_updates_hook(self, container_name, account, updates):
+                  self.container_account = account
                   updates.seen_by_plugin = True
                   return HookResult(strategy=HookStrategy.MODIFY, updates=updates)
           """
@@ -316,6 +318,8 @@ jobs:
               update_result = dispatch_update("updateNewMessage", 0, update_value)
               if not update_value.seen_by_plugin or update_result.strategy is not HookStrategy.MODIFY:
                   raise SystemExit("Dedicated Telegram update hook dispatch failed")
+              if _loaded["update_probe"][1].update_account != 13:
+                  raise SystemExit("Update hook did not receive the stable account record ID")
               if update_value.payload.message.id != 42 or update_value.payload.message.text != "hello":
                   raise SystemExit("Native Telegram update JSON was not decoded into plugin attributes")
               updates_value = make_native_update(
@@ -325,6 +329,8 @@ jobs:
               updates_result = dispatch_updates("Updates", 0, updates_value)
               if not updates_value.seen_by_plugin or updates_result.strategy is not HookStrategy.MODIFY:
                   raise SystemExit("Dedicated Telegram updates-container hook dispatch failed")
+              if _loaded["update_probe"][1].container_account != 13:
+                  raise SystemExit("Updates-container hook did not receive the stable account record ID")
               if not unload_plugin("update_probe"):
                   raise SystemExit("Update-hook test plugin did not unload")
 
@@ -811,12 +817,18 @@ jobs:
               app_delegate_source = Path("submodules/TelegramUI/Sources/AppDelegate.swift").read_text(encoding="utf-8")
               chat_controller_source = Path("submodules/TelegramUI/Sources/ChatController.swift").read_text(encoding="utf-8")
               network_source = Path("submodules/TelegramCore/Sources/Network/Network.swift").read_text(encoding="utf-8")
+              account_state_source = Path("submodules/TelegramCore/Sources/State/AccountStateManager.swift").read_text(encoding="utf-8")
+              update_interpreter_source = Path("submodules/TelegramCore/Sources/State/Sync/UpdateInterpreter.swift").read_text(encoding="utf-8")
               if "dispatchPreRequest(account: 0" in app_delegate_source or "dispatchPostRequest(account: 0" in app_delegate_source:
                   raise SystemExit("Request hooks still use a placeholder account ID")
               if "dispatchOutgoingMessage(account: 0" in chat_controller_source:
                   raise SystemExit("Outgoing-message hooks still use a placeholder account ID")
               if "NetworkRequestGate(accountId: accountId)" not in network_source:
                   raise SystemExit("Network request gate is not initialized with its owning account ID")
+              if "let pluginAccountId = self.network.accountId" not in account_state_source:
+                  raise SystemExit("Update-group hooks do not use the stable account record ID")
+              if "let pluginAccountId = network.accountId" not in update_interpreter_source:
+                  raise SystemExit("Typed-update hooks do not use the stable account record ID")
 
               # Parse edited app integration points without building the app or IPA.
               subprocess.run(
