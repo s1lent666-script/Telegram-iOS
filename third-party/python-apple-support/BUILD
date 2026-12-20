@@ -1,9 +1,8 @@
 load("@build_bazel_rules_apple//apple:apple.bzl", "apple_dynamic_xcframework_import")
 load("@build_bazel_rules_apple//apple:resources.bzl", "apple_resource_bundle")
 
-# The archive is fetched and verified by .github/workflows/build.yml before Bazel runs.
-# The XCFramework has iOS device and simulator slices; rules_apple selects the
-# matching binary slice for the current target platform.
+# The official BeeWare archive is verified and extracted by the CI workflow.
+# The imported XCFramework selects the matching device/simulator binary slice.
 apple_dynamic_xcframework_import(
     name = "PythonFramework",
     xcframework_imports = glob([
@@ -12,16 +11,17 @@ apple_dynamic_xcframework_import(
     visibility = ["//visibility:public"],
 )
 
-# BeeWare's iOS slice directory is PYTHONHOME: it contains bin/, include/ and lib/.
-# Keep the resource paths under Python.xcframework/ios-arm64 so the runtime can
-# locate the correct home directory inside this resource bundle.
+# Preserve the directory hierarchy required by CPython's standard library and
+# its platform-specific extension modules. The runtime sets PYTHONHOME to the
+# Python.xcframework root inside this bundle.
 apple_resource_bundle(
     name = "PythonRuntimeResources",
+    bundle_id = "com.s1lentgram.python.runtime.resources",
     bundle_name = "PythonRuntimeResources",
-    resources = glob([
-        "Python.xcframework/ios-arm64/bin/**",
-        "Python.xcframework/ios-arm64/include/**",
-        "Python.xcframework/ios-arm64/lib/**",
+    structured_resources = glob([
+        "Python.xcframework/lib/python3.11/**",
+        "Python.xcframework/ios-arm64/lib-arm64/python3.11/lib-dynload/**",
+        "Python.xcframework/ios-arm64_x86_64-simulator/lib-*/python3.11/lib-dynload/**",
         "app/**",
     ]),
     visibility = ["//visibility:public"],
