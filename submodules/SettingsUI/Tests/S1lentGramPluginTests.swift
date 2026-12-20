@@ -164,7 +164,8 @@ final class S1lentGramPluginTests: XCTestCase {
         _ = try await runtime.activateEnabledPlugins(from: store, grantsByPluginID: [:])
         let stoppedState = await plugin.state()
         XCTAssertTrue(stoppedState.1)
-        XCTAssertTrue(await runtime.activeIdentifiers().isEmpty)
+        let activeIDs = await runtime.activeIdentifiers()
+        XCTAssertTrue(activeIDs.isEmpty)
     }
 
     func testRuntimeDoesNotStartPluginWithoutRequestedPermission() async throws {
