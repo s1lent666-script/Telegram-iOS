@@ -153,7 +153,32 @@ jobs:
               ):
                   if not (python_home / required).exists():
                       raise SystemExit("Reconstructed PYTHONHOME is missing " + required)
+              host_sdk = python_home / "app"
+              shutil.copytree(
+                  Path("third-party/python-apple-support/app"),
+                  host_sdk,
+                  symlinks=True,
+              )
               print("Reconstructed CPython home:", python_home)
+
+              # Exercise the same small Python SDK and example plugin source
+              # that the iOS runtime will receive after base64 decoding.
+              import sys
+              sys.path.insert(0, str(host_sdk))
+              from s1lentgram import PluginContext, PermissionError as PluginPermissionError
+              sample_plugin = Path("examples/plugins/hello_world.plugin").read_text(encoding="utf-8")
+              plugin_namespace = {
+                  "__plugin_id__": "sample.hello",
+                  "__plugin_permissions__": ("python.execute",),
+              }
+              exec(compile(sample_plugin, "<s1lentgram-plugin:sample.hello>", "exec"),
+                   plugin_namespace, plugin_namespace)
+              try:
+                  PluginContext("sample.denied", frozenset()).require_permission("python.execute")
+              except PluginPermissionError:
+                  pass
+              else:
+                  raise SystemExit("Python SDK did not reject a missing capability")
 
               swift_file = root / "PythonRuntimeSmoke.swift"
               swift_file.write_text(
