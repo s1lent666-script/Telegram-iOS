@@ -24,6 +24,7 @@ on:
       - "submodules/TelegramCore/Sources/Network/Network.swift"
       - "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift"
       - "submodules/TelegramCore/Sources/State/AccountStateManager.swift"
+      - "submodules/TelegramCore/Sources/State/Sync/UpdateInterpreter.swift"
       - "submodules/TelegramUI/Sources/AppDelegate.swift"
       - "submodules/TelegramUI/Sources/SceneDelegate.swift"
       - "Telegram/Telegram-iOS/Info.plist"
@@ -679,6 +680,7 @@ jobs:
                       "submodules/TelegramCore/Sources/Network/Network.swift",
                       "submodules/TelegramCore/Sources/State/AccountStateManager+ProcessBatch.swift",
                       "submodules/TelegramCore/Sources/State/AccountStateManager.swift",
+                      "submodules/TelegramCore/Sources/State/Sync/UpdateInterpreter.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/PluginManagerViewController.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAIViewController.swift",
                       "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceViewController.swift",
