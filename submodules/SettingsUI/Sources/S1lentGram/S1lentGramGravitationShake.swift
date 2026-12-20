@@ -1,4 +1,5 @@
 import CoreMotion
+import QuartzCore
 import UIKit
 
 /// User-configurable settings for the device-shake interface effect.

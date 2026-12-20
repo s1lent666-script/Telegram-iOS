@@ -2168,6 +2168,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }))
     }
 
+    @MainActor
     func handleWillResignActive() {
         S1lentGramPythonRuntime.dispatchAppEvent("pause")
         S1lentGramGravitationShakeController.shared.pause()
@@ -2279,6 +2280,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         })
     }
 
+    @MainActor
     func handleDidBecomeActive() {
         S1lentGramPythonRuntime.dispatchAppEvent("resume")
         S1lentGramGravitationShakeController.shared.attach(to: self.mainWindow.hostView.containerView)
