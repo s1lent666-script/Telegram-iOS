@@ -316,6 +316,131 @@ public actor S1lentGramPythonRuntime {
         #endif
     }
 
+    /// Runs Python request hooks against the opaque serialized Telegram request payload.
+    public static func dispatchPreRequest(account: Int64, name: String, payload: Data) -> (payload: Data?, cancelled: Bool) {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else { return (nil, false) }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let encodedName = Data(name.utf8).base64EncodedString()
+        let encodedPayload = payload.base64EncodedString()
+        let script = """
+        import base64 as _b64
+        import json as _json
+        import types as _types
+        import s1lentgram_runtime as _runtime
+        _request_name = _b64.b64decode('\(encodedName)').decode('utf-8')
+        _request = _types.SimpleNamespace(name=_request_name, payload='\(encodedPayload)')
+        _request_result = _runtime.dispatch_pre_request(_request_name, \(account), _request)
+        _request_value = _request_result.request if _request_result.request is not None else _request
+        _request_payload = _request_value if isinstance(_request_value, bytes) else getattr(_request_value, 'payload', None)
+        _request_output = _json.dumps({
+            'payload': _request_payload if isinstance(_request_payload, str) else None,
+            'cancelled': _request_result.strategy.value == 'cancel',
+        })
+        """
+        let status = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        guard status == 0,
+              let module = "__main__".withCString({ PyImport_AddModule($0) }),
+              let globals = PyModule_GetDict(module),
+              let value = "_request_output".withCString({ PyDict_GetItemString(globals, $0) }),
+              let pointer = PyUnicode_AsUTF8(value),
+              let data = String(cString: pointer).data(using: .utf8),
+              let output = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return (nil, false)
+        }
+        let modified = (output["payload"] as? String).flatMap(Data.init(base64Encoded:))
+        return (modified, output["cancelled"] as? Bool ?? false)
+        #else
+        return (nil, false)
+        #endif
+    }
+
+    /// Runs post-request hooks; a plugin may replace the opaque response bytes before TL parsing.
+    public static func dispatchPostRequest(account: Int64, name: String, payload: Data?, error: String?) -> Data? {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else { return nil }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let encodedName = Data(name.utf8).base64EncodedString()
+        let encodedPayload = payload?.base64EncodedString() ?? ""
+        let encodedError = Data((error ?? "").utf8).base64EncodedString()
+        let hasPayload = payload != nil ? "True" : "False"
+        let script = """
+        import base64 as _b64
+        import json as _json
+        import types as _types
+        import s1lentgram_runtime as _runtime
+        _post_name = _b64.b64decode('\(encodedName)').decode('utf-8')
+        _post_response = _types.SimpleNamespace(name=_post_name, payload='\(encodedPayload)') if \(hasPayload) else None
+        _post_error = _b64.b64decode('\(encodedError)').decode('utf-8') or None
+        _post_result = _runtime.dispatch_post_request(_post_name, \(account), _post_response, _post_error)
+        _post_value = _post_result.response if _post_result.response is not None else _post_response
+        _post_payload = _post_value if isinstance(_post_value, bytes) else getattr(_post_value, 'payload', None)
+        _post_output = _json.dumps(_post_payload if isinstance(_post_payload, str) else None)
+        """
+        let status = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        guard status == 0,
+              let module = "__main__".withCString({ PyImport_AddModule($0) }),
+              let globals = PyModule_GetDict(module),
+              let value = "_post_output".withCString({ PyDict_GetItemString(globals, $0) }),
+              let pointer = PyUnicode_AsUTF8(value),
+              let data = String(cString: pointer).data(using: .utf8),
+              let encoded = (try? JSONSerialization.jsonObject(with: data)) as? String else {
+            return nil
+        }
+        return Data(base64Encoded: encoded)
+        #else
+        return nil
+        #endif
+    }
+
+    /// Observes a typed Telegram update without changing Telegram's pts/qts/seq state machine.
+    public static func dispatchUpdate(account: Int64, name: String, payload: String) {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else { return }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let encodedName = Data(name.utf8).base64EncodedString()
+        let encodedPayload = Data(payload.utf8).base64EncodedString()
+        let script = """
+        import base64 as _b64
+        import types as _types
+        import s1lentgram_runtime as _runtime
+        _update_name = _b64.b64decode('\(encodedName)').decode('utf-8')
+        _update_payload = _b64.b64decode('\(encodedPayload)').decode('utf-8')
+        _runtime.dispatch_update(
+            _update_name, \(account),
+            _types.SimpleNamespace(name=_update_name, payload=_update_payload)
+        )
+        """
+        _ = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        #endif
+    }
+
+    /// Observes a Telegram updates container (for example an UpdateGroup).
+    public static func dispatchUpdatesContainer(account: Int64, name: String, payload: String) {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else { return }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+        let encodedName = Data(name.utf8).base64EncodedString()
+        let encodedPayload = Data(payload.utf8).base64EncodedString()
+        let script = """
+        import base64 as _b64
+        import types as _types
+        import s1lentgram_runtime as _runtime
+        _updates_name = _b64.b64decode('\(encodedName)').decode('utf-8')
+        _updates_payload = _b64.b64decode('\(encodedPayload)').decode('utf-8')
+        _runtime.dispatch_updates(
+            _updates_name, \(account),
+            _types.SimpleNamespace(name=_updates_name, payload=_updates_payload)
+        )
+        """
+        _ = script.withCString { PyRun_SimpleStringFlags($0, nil) }
+        #endif
+    }
+
     /// Broadcasts app foreground/background lifecycle events to loaded Python plugins.
     public static func dispatchAppEvent(_ event: String) {
         #if canImport(Python)
