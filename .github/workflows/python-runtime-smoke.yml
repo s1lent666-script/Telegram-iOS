@@ -425,6 +425,69 @@ jobs:
               )
               print("S1lentGram core Swift sources passed iOS type-check.")
 
+              # Execute the appearance model/store tests on the macOS runner.
+              appearance_smoke = root / "S1lentGramAppearanceSmoke.swift"
+              appearance_smoke.write_text(
+                  r'''import Foundation
+          @main
+          struct S1lentGramAppearanceSmoke {
+              @MainActor
+              static func main() throws {
+                  let suite = "S1lentGram.Appearance.Smoke.\\(UUID().uuidString)"
+                  guard let defaults = UserDefaults(suiteName: suite) else {
+                      throw NSError(domain: "S1lentGramAppearanceSmoke", code: 1)
+                  }
+                  defer { defaults.removePersistentDomain(forName: suite) }
+                  let store = S1lentGramAppearanceStore(defaults: defaults)
+                  let accent = S1lentGramRGBColor(red: 1.4, green: -0.2, blue: 0.4)
+                  guard accent.red == 1.0 && accent.green == 0.0 else {
+                      throw NSError(domain: "S1lentGramAppearanceSmoke", code: 2)
+                  }
+                  let appearance = S1lentGramAppearance(
+                      preset: .custom,
+                      accent: accent,
+                      outgoingBubble: S1lentGramRGBColor(red: 0.2, green: 0.3, blue: 0.8),
+                      chatBackground: S1lentGramRGBColor(red: 0.01, green: 0.02, blue: 0.04)
+                  )
+                  try store.save(appearance)
+                  guard store.load() == appearance else {
+                      throw NSError(domain: "S1lentGramAppearanceSmoke", code: 3)
+                  }
+                  try store.saveTheme(appearance, named: "Midnight")
+                  guard store.savedTheme(named: "Midnight") == appearance else {
+                      throw NSError(domain: "S1lentGramAppearanceSmoke", code: 4)
+                  }
+                  guard store.savedThemeNames() == ["Midnight"] else {
+                      throw NSError(domain: "S1lentGramAppearanceSmoke", code: 5)
+                  }
+                  store.removeTheme(named: "Midnight")
+                  guard store.savedThemeNames().isEmpty else {
+                      throw NSError(domain: "S1lentGramAppearanceSmoke", code: 6)
+                  }
+                  let legacy = Data(#"{"preset":"red","accent":{"red":0.92,"green":0.16,"blue":0.22}}"#.utf8)
+                  let decoded = try JSONDecoder().decode(S1lentGramAppearance.self, from: legacy)
+                  guard decoded.outgoingBubble == nil && decoded.chatBackground == nil else {
+                      throw NSError(domain: "S1lentGramAppearanceSmoke", code: 7)
+                  }
+                  print("S1lentGram appearance model/store smoke tests passed.")
+              }
+          }
+          ''',
+                  encoding="utf-8",
+              )
+              appearance_binary = root / "S1lentGramAppearanceSmoke"
+              subprocess.run(
+                  [
+                      "xcrun", "swiftc",
+                      "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearance.swift",
+                      "submodules/SettingsUI/Sources/S1lentGram/S1lentGramAppearanceStore.swift",
+                      str(appearance_smoke),
+                      "-o", str(appearance_binary),
+                  ],
+                  check=True,
+              )
+              subprocess.run([str(appearance_binary)], check=True)
+
               # Parse edited app integration points without building the app or IPA.
               subprocess.run(
                   [
