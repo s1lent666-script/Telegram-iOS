@@ -24,8 +24,13 @@ public final class S1lentGramAppearanceViewController: ViewController {
     private let backgroundRedSlider = UISlider()
     private let backgroundGreenSlider = UISlider()
     private let backgroundBlueSlider = UISlider()
+    private let backgroundEndRedSlider = UISlider()
+    private let backgroundEndGreenSlider = UISlider()
+    private let backgroundEndBlueSlider = UISlider()
     private let bubbleValueLabel = UILabel()
     private let backgroundValueLabel = UILabel()
+    private let backgroundEndValueLabel = UILabel()
+    private let previewGradient = CAGradientLayer()
     private let colorValueLabel = UILabel()
     private let statusLabel = UILabel()
 
@@ -83,6 +88,8 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.previewCard.layer.cornerRadius = 18
         self.previewCard.layer.borderWidth = 1
         self.previewCard.layer.borderColor = UIColor(white: 1, alpha: 0.08).cgColor
+        self.previewGradient.cornerRadius = 18
+        self.previewCard.layer.insertSublayer(self.previewGradient, at: 0)
         self.previewCard.translatesAutoresizingMaskIntoConstraints = false
         self.previewCard.heightAnchor.constraint(equalToConstant: 112).isActive = true
         content.addArrangedSubview(self.previewCard)
@@ -216,6 +223,34 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.backgroundValueLabel.textColor = UIColor(white: 0.75, alpha: 1)
         content.addArrangedSubview(self.backgroundValueLabel)
 
+        content.addArrangedSubview(self.sectionTitle("Второй цвет градиента"))
+        let initialBackgroundEnd = self.appearance.chatBackgroundSecondary ?? initialBackground
+        self.configureSlider(self.backgroundEndRedSlider, title: "Красный", value: initialBackgroundEnd.red)
+        self.configureSlider(self.backgroundEndGreenSlider, title: "Зелёный", value: initialBackgroundEnd.green)
+        self.configureSlider(self.backgroundEndBlueSlider, title: "Синий", value: initialBackgroundEnd.blue)
+        for (name, slider) in [("R", self.backgroundEndRedSlider), ("G", self.backgroundEndGreenSlider), ("B", self.backgroundEndBlueSlider)] {
+            let row = UIStackView()
+            row.axis = .horizontal
+            row.spacing = 10
+            let label = UILabel()
+            label.text = name
+            label.textColor = UIColor(white: 0.8, alpha: 1)
+            label.widthAnchor.constraint(equalToConstant: 20).isActive = true
+            row.addArrangedSubview(label)
+            row.addArrangedSubview(slider)
+            content.addArrangedSubview(row)
+        }
+        self.backgroundEndValueLabel.font = .monospacedSystemFont(ofSize: 13, weight: .medium)
+        self.backgroundEndValueLabel.textColor = UIColor(white: 0.75, alpha: 1)
+        content.addArrangedSubview(self.backgroundEndValueLabel)
+
+        let solidBackground = UIButton(type: .system)
+        solidBackground.setTitle("Отключить градиент", for: .normal)
+        solidBackground.setTitleColor(self.appearance.uiAccentColor, for: .normal)
+        solidBackground.titleLabel?.font = .systemFont(ofSize: 13, weight: .semibold)
+        solidBackground.addTarget(self, action: #selector(self.solidBackgroundTapped), for: .touchUpInside)
+        content.addArrangedSubview(solidBackground)
+
         let save = UIButton(type: .system)
         save.setTitle("Сохранить оформление", for: .normal)
         save.setTitleColor(.white, for: .normal)
@@ -270,6 +305,9 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.backgroundRedSlider.addTarget(self, action: #selector(self.backgroundRGBChanged), for: .valueChanged)
         self.backgroundGreenSlider.addTarget(self, action: #selector(self.backgroundRGBChanged), for: .valueChanged)
         self.backgroundBlueSlider.addTarget(self, action: #selector(self.backgroundRGBChanged), for: .valueChanged)
+        self.backgroundEndRedSlider.addTarget(self, action: #selector(self.backgroundEndRGBChanged), for: .valueChanged)
+        self.backgroundEndGreenSlider.addTarget(self, action: #selector(self.backgroundEndRGBChanged), for: .valueChanged)
+        self.backgroundEndBlueSlider.addTarget(self, action: #selector(self.backgroundEndRGBChanged), for: .valueChanged)
         self.syncSliders()
         self.updatePreview()
     }
@@ -311,6 +349,30 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.backgroundRedSlider.value = Float(background.red * 255)
         self.backgroundGreenSlider.value = Float(background.green * 255)
         self.backgroundBlueSlider.value = Float(background.blue * 255)
+        let backgroundEnd = self.appearance.chatBackgroundSecondary ?? background
+        self.backgroundEndRedSlider.value = Float(backgroundEnd.red * 255)
+        self.backgroundEndGreenSlider.value = Float(backgroundEnd.green * 255)
+        self.backgroundEndBlueSlider.value = Float(backgroundEnd.blue * 255)
+    }
+
+    @objc private func backgroundEndRGBChanged() {
+        let start = self.appearance.chatBackground ?? S1lentGramRGBColor(red: 0.045, green: 0.05, blue: 0.07)
+        self.appearance.chatBackground = start
+        self.appearance.chatBackgroundSecondary = S1lentGramRGBColor(
+            red: Double(self.backgroundEndRedSlider.value / 255),
+            green: Double(self.backgroundEndGreenSlider.value / 255),
+            blue: Double(self.backgroundEndBlueSlider.value / 255)
+        )
+        self.updatePreview()
+        self.persistAndApply()
+    }
+
+    @objc private func solidBackgroundTapped() {
+        self.appearance.chatBackgroundSecondary = nil
+        self.syncSliders()
+        self.updatePreview()
+        self.persistAndApply()
+        self.statusLabel.text = "Градиент отключён. Используется однотонный фон."
     }
 
     @objc private func backgroundRGBChanged() {
@@ -321,6 +383,21 @@ public final class S1lentGramAppearanceViewController: ViewController {
         )
         self.updatePreview()
         self.persistAndApply()
+    }
+
+    private func updateBackgroundEndValue() {
+        let color = self.appearance.chatBackgroundSecondary ?? self.appearance.chatBackground ?? S1lentGramRGBColor(red: 0.045, green: 0.05, blue: 0.07)
+        let suffix = self.appearance.chatBackgroundSecondary == nil ? " · не активен" : ""
+        self.backgroundEndValueLabel.text = String(
+            format: "RGB  %d, %d, %d   ·   #%02X%02X%02X%@",
+            Int((color.red * 255).rounded()),
+            Int((color.green * 255).rounded()),
+            Int((color.blue * 255).rounded()),
+            Int((color.red * 255).rounded()),
+            Int((color.green * 255).rounded()),
+            Int((color.blue * 255).rounded()),
+            suffix
+        )
     }
 
     private func updateBackgroundValue() {
@@ -374,7 +451,10 @@ public final class S1lentGramAppearanceViewController: ViewController {
         let color = self.appearance.uiAccentColor
         self.previewButton.backgroundColor = color
         self.previewBubble.backgroundColor = self.appearance.outgoingBubble?.uiColor ?? color
-        self.previewCard.backgroundColor = self.appearance.chatBackground?.uiColor ?? UIColor(red: 0.09, green: 0.10, blue: 0.14, alpha: 1)
+        let backgroundStart = self.appearance.chatBackground?.uiColor ?? UIColor(red: 0.09, green: 0.10, blue: 0.14, alpha: 1)
+        let backgroundEnd = self.appearance.chatBackgroundSecondary?.uiColor ?? backgroundStart
+        self.previewCard.backgroundColor = backgroundStart
+        self.previewGradient.colors = self.appearance.chatBackgroundSecondary == nil ? [backgroundStart.cgColor, backgroundStart.cgColor] : [backgroundStart.cgColor, backgroundEnd.cgColor]
         self.redSlider.minimumTrackTintColor = color
         self.greenSlider.minimumTrackTintColor = color
         self.blueSlider.minimumTrackTintColor = color
@@ -384,6 +464,9 @@ public final class S1lentGramAppearanceViewController: ViewController {
         self.backgroundRedSlider.minimumTrackTintColor = color
         self.backgroundGreenSlider.minimumTrackTintColor = color
         self.backgroundBlueSlider.minimumTrackTintColor = color
+        self.backgroundEndRedSlider.minimumTrackTintColor = color
+        self.backgroundEndGreenSlider.minimumTrackTintColor = color
+        self.backgroundEndBlueSlider.minimumTrackTintColor = color
         self.colorValueLabel.text = String(
             format: "RGB  %d, %d, %d   ·   #%02X%02X%02X",
             Int((self.appearance.accent.red * 255).rounded()),
@@ -395,6 +478,12 @@ public final class S1lentGramAppearanceViewController: ViewController {
         )
         self.updateBubbleValue()
         self.updateBackgroundValue()
+        self.updateBackgroundEndValue()
+    }
+
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        self.previewGradient.frame = self.previewCard.bounds
     }
 
     private func persistAndApply() {
@@ -418,7 +507,17 @@ public final class S1lentGramAppearanceViewController: ViewController {
         let accountManager = self.context.sharedContext.accountManager
         let color = self.argb(self.appearance.accent)
         let bubbleColor = self.argb(self.appearance.outgoingBubble ?? self.appearance.accent)
-        let background = self.appearance.chatBackground.map { TelegramWallpaper.color(self.argb($0)) }
+        let background: TelegramWallpaper?
+        if let start = self.appearance.chatBackground {
+            let startColor = self.argb(start)
+            if let end = self.appearance.chatBackgroundSecondary {
+                background = .gradient(TelegramWallpaper.Gradient(id: nil, colors: [startColor, self.argb(end)], settings: WallpaperSettings()))
+            } else {
+                background = .color(startColor)
+            }
+        } else {
+            background = nil
+        }
         let _ = accountManager.transaction { transaction -> Void in
             transaction.updateSharedData(ApplicationSpecificSharedDataKeys.presentationThemeSettings, { entry in
                 let current = entry?.get(PresentationThemeSettings.self) ?? PresentationThemeSettings.defaultSettings
