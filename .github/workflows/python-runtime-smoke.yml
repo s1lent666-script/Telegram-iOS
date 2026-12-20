@@ -199,7 +199,7 @@ jobs:
               from s1lentgram import PluginContext, PermissionError as PluginPermissionError
               from s1lentgram_runtime import (
                   load_plugin, unload_plugin, dispatch_send_message,
-                  dispatch_update, dispatch_updates, _loaded
+                  dispatch_update, dispatch_updates, dispatch_app_event, _loaded
               )
               from base_plugin import BasePlugin, HookResult, HookStrategy
               from s1lentgram_dependencies import (
@@ -263,6 +263,41 @@ jobs:
                   raise SystemExit("Outgoing-message cancellation strategy failed")
               if not unload_plugin("cancel_probe"):
                   raise SystemExit("Cancel-hook test plugin did not unload")
+
+              replacement_probe_source = """
+          from base_plugin import BasePlugin, HookResult
+          from types import SimpleNamespace
+          class ReplacementProbe(BasePlugin):
+              def on_plugin_load(self):
+                  self.add_on_send_message_hook(priority=200)
+              def on_send_message_hook(self, account, params):
+                  return HookResult(params=SimpleNamespace(message="replaced without strategy"))
+          """
+              load_plugin("replacement_probe", replacement_probe_source, ("python.execute",))
+              replacement = dispatch_send_message(0, SimpleNamespace(message="original"))
+              if replacement.strategy is not HookStrategy.MODIFY or replacement.params.message != "replaced without strategy":
+                  raise SystemExit("Outgoing-message replacement was lost when HookResult strategy was DEFAULT")
+              if not unload_plugin("replacement_probe"):
+                  raise SystemExit("Replacement-hook test plugin did not unload")
+
+              app_event_probe_source = """
+          from base_plugin import BasePlugin
+          class AppEventProbe(BasePlugin):
+              def on_app_event(self, event_type):
+                  self.last_event = event_type
+          """
+              load_plugin("app_event_probe_a", app_event_probe_source, ("python.execute",))
+              load_plugin("app_event_probe_b", app_event_probe_source, ("python.execute",))
+              dispatch_app_event("resume", "app_event_probe_a")
+              if _loaded["app_event_probe_a"][1].last_event != "resume":
+                  raise SystemExit("Targeted app lifecycle event was not delivered")
+              if hasattr(_loaded["app_event_probe_b"][1], "last_event"):
+                  raise SystemExit("Targeted app lifecycle event leaked to another plugin")
+              dispatch_app_event("start")
+              if _loaded["app_event_probe_b"][1].last_event != "start":
+                  raise SystemExit("Broadcast app lifecycle event was not delivered")
+              unload_plugin("app_event_probe_a")
+              unload_plugin("app_event_probe_b")
 
               menu_probe_source = """
           from base_plugin import BasePlugin, MenuItemData, MenuItemType
