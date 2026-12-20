@@ -185,7 +185,8 @@ final class S1lentGramPluginTests: XCTestCase {
         let report = try await runtime.activateEnabledPlugins(from: store, grantsByPluginID: [:])
 
         XCTAssertEqual(report.missingPermissions, ["sample.plugin"])
-        XCTAssertTrue(await runtime.activeIdentifiers().isEmpty)
+        let activeIDs = await runtime.activeIdentifiers()
+        XCTAssertTrue(activeIDs.isEmpty)
     }
 
     func testPluginContextGrantsOnlyExplicitCapabilities() {
