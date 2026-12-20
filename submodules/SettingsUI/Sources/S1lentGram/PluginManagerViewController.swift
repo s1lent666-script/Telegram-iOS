@@ -361,9 +361,7 @@ public final class S1lentGramPluginManagerViewController: ViewController, UITabl
         content.text = plugin.manifest.name
         let requested = plugin.manifest.requestedCapabilities.map(\.rawValue).sorted()
         let capabilitySummary = requested.isEmpty ? "Без дополнительных разрешений" : "Запрос: " + requested.joined(separator: ", ")
-        content.secondaryText = "\(plugin.manifest.version) • \(plugin.manifest.author)\n\(capabilitySummary)"
-        content.secondaryTextProperties.numberOfLines = 2
-        content.secondaryText = "\(plugin.isEnabled ? "Включён" : "Выключен") • \(plugin.manifest.version) • \(plugin.manifest.author)\\n\(capabilitySummary)"
+        content.secondaryText = "\(plugin.isEnabled ? "Включён" : "Выключен") • \(plugin.manifest.version) • \(plugin.manifest.author)\n\(capabilitySummary)"
         content.secondaryTextProperties.numberOfLines = 2
         cell.contentConfiguration = content
         cell.accessoryType = .detailButton
