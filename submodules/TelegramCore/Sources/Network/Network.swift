@@ -1530,21 +1530,13 @@ public final class Network: NSObject {
     func requestWithAdditionalInfo<T>(_ data: (FunctionDescription, Buffer, DeserializeFunctionResponse<T>), info: NetworkRequestAdditionalInfo, tag: NetworkRequestDependencyTag? = nil, automaticFloodWait: Bool = true, onFloodWaitError: ((String) -> Void)? = nil) -> Signal<NetworkRequestResult<T>, MTRpcError> {
         let requestService = self.requestService
         let requestGate = self.requestGate
-        let requestName = WrappedFunctionDescription(data.0).name
         return Signal { [requestService, requestGate] subscriber in
-            let decision = S1lentGramCorePluginHooks.beforeRequest(name: requestName, payload: data.1.makeData())
-            if decision.cancelled {
-                subscriber.putError(MTRpcError(errorCode: 499, errorDescription: "S1LENTGRAM_PLUGIN_CANCELLED"))
-                return EmptyDisposable
-            }
-            let requestPayload = decision.payload ?? data.1.makeData()
             let request = NetworkEngineRequest(
-                payload: requestPayload,
+                payload: data.1.makeData(),
                 metadata: WrappedRequestMetadata(metadata: WrappedFunctionDescription(data.0), tag: tag),
                 shortMetadata: WrappedRequestShortMetadata(shortMetadata: WrappedShortFunctionDescription(data.0)),
                 parse: { response in
-                    let responsePayload = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: response, error: nil) ?? response
-                    if let result = data.2.parse(Buffer(data: responsePayload)) {
+                    if let result = data.2.parse(Buffer(data: response)) {
                         return BoxedMessage(result)
                     }
                     return nil
@@ -1573,7 +1565,6 @@ public final class Network: NSObject {
                             subscriber.putError(MTRpcError(errorCode: 500, errorDescription: "TL_VERIFICATION_ERROR"))
                         }
                     case let .failure(failure):
-                        _ = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: nil, error: String(describing: failure.error))
                         subscriber.putError(failure.error)
                     }
                 }
@@ -1589,22 +1580,14 @@ public final class Network: NSObject {
         let requestService = self.requestService
         let requestGate = self.requestGate
         let launchLeadAvailable = self.launchLeadAvailable
-        let requestName = WrappedFunctionDescription(data.0).name
         return Signal { [requestService, requestGate] subscriber in
-            let decision = S1lentGramCorePluginHooks.beforeRequest(name: requestName, payload: data.1.makeData())
-            if decision.cancelled {
-                subscriber.putError(MTRpcError(errorCode: 499, errorDescription: "S1LENTGRAM_PLUGIN_CANCELLED"))
-                return EmptyDisposable
-            }
-            let requestPayload = decision.payload ?? data.1.makeData()
             let isLaunchLead = asLaunchLead && launchLeadAvailable.swap(false)
             let request = NetworkEngineRequest(
-                payload: requestPayload,
+                payload: data.1.makeData(),
                 metadata: WrappedRequestMetadata(metadata: WrappedFunctionDescription(data.0), tag: tag),
                 shortMetadata: WrappedRequestShortMetadata(shortMetadata: WrappedShortFunctionDescription(data.0)),
                 parse: { response in
-                    let responsePayload = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: response, error: nil) ?? response
-                    if let result = data.2.parse(Buffer(data: responsePayload)) {
+                    if let result = data.2.parse(Buffer(data: response)) {
                         return BoxedMessage(result)
                     }
                     return nil
@@ -1625,7 +1608,6 @@ public final class Network: NSObject {
                             subscriber.putError(MTRpcError(errorCode: 500, errorDescription: "TL_VERIFICATION_ERROR"))
                         }
                     case let .failure(failure):
-                        _ = S1lentGramCorePluginHooks.afterRequest(name: requestName, payload: nil, error: String(describing: failure.error))
                         subscriber.putError(failure.error)
                     }
                 }
