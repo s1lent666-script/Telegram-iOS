@@ -253,6 +253,68 @@ public actor S1lentGramPythonRuntime {
 
     public init() {}
 
+    public struct OutgoingMessageResult: Equatable, Sendable {
+        public let message: String
+        public let cancelled: Bool
+
+        public init(message: String, cancelled: Bool) {
+            self.message = message
+            self.cancelled = cancelled
+        }
+    }
+
+    /// Synchronous, GIL-protected bridge for the chat send path. It exposes only
+    /// the text and account slot to Python; Telegram objects never cross the boundary.
+    public static func dispatchOutgoingMessage(account: Int32, message: String) -> OutgoingMessageResult {
+        #if canImport(Python)
+        guard Py_IsInitialized() != 0 else {
+            return OutgoingMessageResult(message: message, cancelled: false)
+        }
+        let gilState = PyGILState_Ensure()
+        defer { PyGILState_Release(gilState) }
+
+        let encodedMessage = Data(message.utf8).base64EncodedString()
+        let script = """
+        import base64 as _s1lentgram_base64
+        import json as _s1lentgram_json
+        import types as _s1lentgram_types
+        import s1lentgram_runtime as _s1lentgram_runtime
+        _s1lentgram_params = _s1lentgram_types.SimpleNamespace(
+            message=_s1lentgram_base64.b64decode('\(encodedMessage)').decode('utf-8')
+        )
+        _s1lentgram_hook_result = _s1lentgram_runtime.dispatch_send_message(
+            \(account), _s1lentgram_params
+        )
+        _s1lentgram_final_params = (
+            _s1lentgram_hook_result.params
+            if _s1lentgram_hook_result.params is not None
+            else _s1lentgram_params
+        )
+        _s1lentgram_dispatch_output = _s1lentgram_json.dumps({
+            "message": getattr(_s1lentgram_final_params, "message", None),
+            "cancelled": _s1lentgram_hook_result.strategy.value == "cancel",
+        }, ensure_ascii=False)
+        """
+        let status = script.withCString { pointer in
+            PyRun_SimpleStringFlags(pointer, nil)
+        }
+        guard status == 0,
+              let mainModule = "__main__".withCString({ PyImport_AddModule($0) }),
+              let globals = PyModule_GetDict(mainModule),
+              let outputObject = "_s1lentgram_dispatch_output".withCString({ PyDict_GetItemString(globals, $0) }),
+              let outputPointer = PyUnicode_AsUTF8(outputObject),
+              let outputData = String(cString: outputPointer).data(using: .utf8),
+              let output = (try? JSONSerialization.jsonObject(with: outputData)) as? [String: Any] else {
+            return OutgoingMessageResult(message: message, cancelled: false)
+        }
+        let updatedMessage = output["message"] as? String ?? message
+        let cancelled = output["cancelled"] as? Bool ?? false
+        return OutgoingMessageResult(message: updatedMessage, cancelled: cancelled)
+        #else
+        return OutgoingMessageResult(message: message, cancelled: false)
+        #endif
+    }
+
     /// True only when the CPython framework is linked into this build.
     public static var isAvailable: Bool {
         #if canImport(Python)
