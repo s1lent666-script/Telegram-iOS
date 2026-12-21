@@ -1996,7 +1996,7 @@ extension Network {
         }
         return Network(
             queue: Queue(),
-            accountId: accountId.int64,
+            accountId: 0,
             datacenterId: datacenterId,
             context: context,
             engine: engine,
