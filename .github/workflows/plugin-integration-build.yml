@@ -1,6 +1,7 @@
 name: S1lentGram full iOS integration build
 
 # Full device build used to validate the plugin integration against the complete Telegram iOS target.
+# Rebuild trigger: validate the latest Swift 6 actor-isolation fixes on the full iOS target.
 concurrency:
   group: s1lentgram-full-ios-${{ github.ref }}
   cancel-in-progress: true
