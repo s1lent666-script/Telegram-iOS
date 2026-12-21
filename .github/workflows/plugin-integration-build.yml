@@ -22,6 +22,7 @@ on:
       - "submodules/TelegramUI/Sources/ChatController.swift"
       - "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift"
       - "submodules/SettingsUI/Sources/S1lentGram/**"
+      - "submodules/SettingsUI/Sources/Search/SettingsSearchableItems.swift"
       - "third-party/python-apple-support/app/**"
       - "third-party/python-apple-support/Python.xcframework/**"
       - "third-party/python-apple-support/PythonHome/**"
