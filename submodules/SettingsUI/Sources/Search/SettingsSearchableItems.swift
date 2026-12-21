@@ -4401,7 +4401,9 @@ func settingsSearchableItems(
             icon: .appearance,
             breadcrumbs: ["S1lentGram"],
             present: { context, _, present in
-                present(.push, S1lentGramAppearanceViewController(context: context))
+                DispatchQueue.main.async {
+                    present(.push, S1lentGramAppearanceViewController(context: context))
+                }
             }
         ))
 
@@ -4412,7 +4414,9 @@ func settingsSearchableItems(
             icon: .support,
             breadcrumbs: ["S1lentGram"],
             present: { _, _, present in
-                present(.push, S1lentGramAIViewController())
+                DispatchQueue.main.async {
+                    present(.push, S1lentGramAIViewController())
+                }
             }
         ))
 
@@ -4423,7 +4427,9 @@ func settingsSearchableItems(
             icon: .stickers,
             breadcrumbs: ["S1lentGram"],
             present: { _, _, present in
-                present(.push, S1lentGramPluginManagerViewController())
+                DispatchQueue.main.async {
+                    present(.push, S1lentGramPluginManagerViewController())
+                }
             }
         ))
         
